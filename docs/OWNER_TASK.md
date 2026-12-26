@@ -28,7 +28,7 @@ A `Dataset` needs `__len__` and `__getitem__`; a `DataLoader` then stacks items 
 
 - **Scale demand.** Networks train badly on inputs near 10,000. Subtract the region's mean and divide by its
   standard deviation. *Why must those come from training windows only?*
-- **Fill gaps.** Ontario has 36 missing hours in May 2016. One NaN turns every weight into NaN. Pick a rule.
+- **Fill gaps.** Ontario has 36 missing hours since 2007 (May, October and November 2016, May 2025). One NaN turns every weight into NaN. Pick a rule.
 - Leave out `target` when targets are hidden, because `predict` uses this class too.
 
 Test: `test_shapes` (also needs step 2).
