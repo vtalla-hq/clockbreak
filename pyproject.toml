@@ -20,7 +20,7 @@ cuda = ["torch==2.16.0"]
 cpu = ["torch==2.16.0"]
 dev = ["pytest==9.2.0", "ruff==0.17.8"]
 # One group per later lane, so lanes never need to edit this file: uv sync --group <name>
-baselines = ["lightgbm==4.7.0", "scikit-learn==1.10.0"]
+baselines = ["chronos-forecasting==3.0.0", "lightgbm==4.7.0", "scikit-learn==1.10.0"]
 export = ["onnx==1.24.0", "onnxruntime==1.32.0", "onnxscript==0.7.2"]
 api = ["fastapi==0.168.5", "httpx==0.29.0", "prometheus-client==0.27.0", "uvicorn==0.58.0"]
 
