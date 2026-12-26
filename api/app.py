@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram, generate_latest
 
@@ -112,7 +113,7 @@ def _summary(scores: list[dict]) -> list[dict]:
 
 def create_app(record: Path, web: Path | None = None) -> FastAPI:
     app = FastAPI(title="ClockBreak", description="Not for real grid operations.")
-    app.add_middleware(GZipMiddleware, minimum_size=1000)
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
     store = Store(Path(record))
     registry = CollectorRegistry()
     requests = Counter("clockbreak_requests", "HTTP requests", ["route", "status"], registry=registry)
@@ -148,7 +149,7 @@ def create_app(record: Path, web: Path | None = None) -> FastAPI:
     def latest_forecast():
         if (latest := view().latest) is None:
             raise HTTPException(404, "no forecast has been published yet")
-        return latest
+        return JSONResponse(latest)  # plain JSON already: skips FastAPI's slow walk over every value
 
     @app.get("/api/scores")
     def scores(days: int = Query(30, ge=1, le=366)):
@@ -159,16 +160,17 @@ def create_app(record: Path, web: Path | None = None) -> FastAPI:
             newest.setdefault(s["region"], s)
         keep = sorted({s["window_date"] for s in v.scores}, reverse=True)[:days]
         recent = [s for s in v.scores if s["window_date"] in keep]
-        return {
+        body = {
             "latest": list(newest.values()),
             "summary": _summary(recent),
             "days": [{k: x for k, x in s.items() if k != "by_hour"} for s in recent],
             "rejected": v.rejected,
         }
+        return JSONResponse(body)
 
     @app.get("/api/comparisons")
     def comparisons():
-        return view().comparisons
+        return JSONResponse(view().comparisons)
 
     @app.get("/metrics", include_in_schema=False)
     def metrics():
