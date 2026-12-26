@@ -1,0 +1,13 @@
+PROMPT.md
+data/
+mlflow.db*
+mlartifacts/
+mlruns/
+*.pt
+*.onnx
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/

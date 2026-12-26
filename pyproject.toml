@@ -1,0 +1,61 @@
+[project]
+name = "clockbreak"
+version = "0.1.0"
+description = "Which demand forecasts break when a region stops changing its clocks, and how to repair them"
+requires-python = "==3.12.*"
+dependencies = [
+    "holidays==0.111",
+    "mlflow==3.19.0",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",  # mlflow 3.19 needs pyarrow < 27
+    "tzdata==2026.6",   # holds the 2026 BC and Alberta clock rules; see src/clockbreak/__init__.py
+]
+
+[project.optional-dependencies]
+# GPU: uv sync --no-group cpu --extra cuda, then `uv run --no-sync ...`
+cuda = ["torch==2.16.0"]
+
+[dependency-groups]
+cpu = ["torch==2.16.0"]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+# One group per later lane, so lanes never need to edit this file: uv sync --group <name>
+baselines = ["lightgbm==4.7.0", "scikit-learn==1.10.0"]
+export = ["onnx==1.24.0", "onnxruntime==1.32.0", "onnxscript==0.7.2"]
+api = ["fastapi==0.168.5", "httpx==0.29.0", "prometheus-client==0.27.0", "uvicorn==0.58.0"]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clockbreak", "src/baselines", "src/adapt", "src/model", "src/transformer", "src/export"]
+
+[tool.uv]
+default-groups = ["cpu", "dev"]
+conflicts = [[{ group = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cuda", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu135"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
