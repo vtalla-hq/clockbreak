@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euxo pipefail
+# Building the image needs more than the 2 GB this server has.
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+apt-get update
+apt-get install -y docker.io docker-buildx docker-compose-v2 git
+
+git clone "${repo_url}" /opt/clockbreak
+git -C /opt/clockbreak checkout "${git_ref}"
+git clone --single-branch --branch live-record "${repo_url}" /opt/record
+# Only fast-forward: if the published record were ever rewritten, this server keeps the old one.
+echo '*/5 * * * * root git -C /opt/record pull --quiet --ff-only' > /etc/cron.d/clockbreak-record
+
+cat > /opt/clockbreak/infra/.env <<'ENV'
+CLOCKBREAK_LISTEN=0.0.0.0:80
+CLOCKBREAK_RECORD=/opt/record
+ENV
+docker compose -f /opt/clockbreak/infra/compose.yaml up --build --detach
