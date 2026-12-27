@@ -27,7 +27,7 @@ MLflow runs are stored locally and aren't in git. No November 2026 score has bee
 <!-- models:start -->
 ## Trained and pretrained models
 
-Real data (`data_version` 5eb222bd8b34), no weather. Run 2026-12-26 to 2026-12-27 UTC on Windows 11, NVIDIA GeForce RTX 3060, from commits 016237d, 0522c40, 1e575ca, 9a7ddf3, a46257f, e705ccb, ec0bf55. Written by `python -m baselines.report`; the run commands, ranges, seeds, all ten past Novembers, losses, limits and MLflow runs are in [RESULTS_MODELS.md](RESULTS_MODELS.md).
+Real data (`data_version` 5eb222bd8b34), no weather. Run 2026-12-26 to 2026-12-27 UTC on Windows 11, NVIDIA GeForce RTX 3060, from commits 016237d, 0522c40, 10854f9, 1e575ca, 2314c7e, 56c074f, 9a7ddf3, a46257f, d78efb6, e705ccb, e763f1d, ec0bf55. Written by `python -m baselines.report`; the run commands, ranges, seeds, all ten past Novembers, losses, limits and MLflow runs are in [RESULTS_MODELS.md](RESULTS_MODELS.md).
 
 MAPE in percent, mean over seeds. Settings were picked on the 2026 period, so those three columns are flattering for LightGBM and the Transformer.
 
@@ -37,13 +37,13 @@ MAPE in percent, mean over seeds. Settings were picked on the 2026 period, so th
 | same-hour-last-week | past demand only | 4.77 | 3.15 | 7.06 | 4.62 | 1.97 | 4.80 |
 | lightgbm | clock | 3.34 | 1.66 | 5.31 | 3.44 | 1.16 | 3.58 |
 | lightgbm | clock + sun + UTC | 3.33 | 1.66 | 5.28 | 3.48 | 1.18 | 3.60 |
+| transformer | clock | 3.11 | 1.52 | 4.84 | 3.36 | 1.19 | 3.20 |
+| transformer | clock + sun + UTC | 3.11 | 1.51 | 4.79 | 3.42 | 1.21 | 3.22 |
 | chronos-3-mini | clock | 3.84 | 1.68 | 5.08 | 4.09 | 1.35 | 4.16 |
 | chronos-3-mini | clock + sun + UTC | 3.84 | 1.69 | 5.08 | 4.09 | 1.36 | 4.12 |
 | chronos-3-mini-history-only | past demand only | 3.76 | 1.72 | 5.10 | 4.04 | 1.38 | 3.98 |
 
-Losses to a simple baseline: 0 of 360 comparisons.
-
-**Not finished: 29 planned runs.**
+Losses to a simple baseline: 0 of 462 comparisons.
 
 <!-- models:end -->
 

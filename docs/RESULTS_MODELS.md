@@ -13,11 +13,9 @@ uv run --no-sync python -m baselines.report
 ```
 
 Machine: Windows 11, AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD, NVIDIA GeForce RTX 3060. lightgbm 4.7.0, torch 2.16.0+cu135, chronos-forecasting 3.0.0. 
-Runs: 2026-12-26 to 2026-12-27 UTC, from commits 016237d, 0522c40, 1e575ca, 9a7ddf3, a46257f, e705ccb, ec0bf55. Real data, `data_version` 5eb222bd8b34, weather `none`. Every run used sealed data: demand from 1 November 2026 on was dropped on loading.
+Runs: 2026-12-26 to 2026-12-27 UTC, from commits 016237d, 0522c40, 10854f9, 1e575ca, 2314c7e, 56c074f, 9a7ddf3, a46257f, d78efb6, e705ccb, e763f1d, ec0bf55. Real data, `data_version` 5eb222bd8b34, weather `none`. Every run used sealed data: demand from 1 November 2026 on was dropped on loading.
 
 MAPE is in percent and lower is better. LightGBM has 3 seeds everywhere; the Transformer has 3 on the tune period and the two newest Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. Square brackets are 95% block-bootstrap ranges (7-day blocks), which cover the choice of days, not of seeds. Regions have different data delays, so don't compare error levels between them.
-
-**Not finished: 29 planned runs.** transformer clock seed 0 nov-2018; transformer clock seed 0 nov-2019; transformer clock seed 0 nov-2020; transformer clock seed 0 nov-2021; transformer clock seed 0 nov-2022; transformer clock seed 0 nov-2023; transformer clock seed 0 nov-2024; transformer clock seed 0 nov-2025; transformer clock seed 1 nov-2024; transformer clock seed 1 nov-2025; transformer clock seed 1 tune; transformer clock seed 2 nov-2024; transformer clock seed 2 nov-2025; transformer clock seed 2 tune; transformer clock_sun seed 0 nov-2017; transformer clock_sun seed 0 nov-2018; transformer clock_sun seed 0 nov-2019; transformer clock_sun seed 0 nov-2020; transformer clock_sun seed 0 nov-2021; transformer clock_sun seed 0 nov-2022; transformer clock_sun seed 0 nov-2023; transformer clock_sun seed 0 nov-2024; transformer clock_sun seed 0 nov-2025; transformer clock_sun seed 1 nov-2024; transformer clock_sun seed 1 nov-2025; transformer clock_sun seed 1 tune; transformer clock_sun seed 2 nov-2024; transformer clock_sun seed 2 nov-2025; transformer clock_sun seed 2 tune.
 
 ## January to October 2026 (the tune period)
 
@@ -29,8 +27,8 @@ Trained through 2025. LightGBM and Transformer settings were picked on these sam
 | same-hour-last-week | past demand only | 4.77 | 3.15 | 7.06 |
 | lightgbm | clock | 3.34 (3.33 to 3.35) | 1.66 (1.65 to 1.67) | 5.31 (5.29 to 5.33) |
 | lightgbm | clock + sun + UTC | 3.33 (3.33 to 3.34) | 1.66 (1.65 to 1.66) | 5.28 (5.26 to 5.31) |
-| transformer | clock | 3.14 | 1.52 | 4.79 |
-| transformer | clock + sun + UTC | 3.12 | 1.51 | 4.75 |
+| transformer | clock | 3.11 (3.08 to 3.14) | 1.52 (1.50 to 1.54) | 4.84 (4.79 to 4.87) |
+| transformer | clock + sun + UTC | 3.11 (3.10 to 3.12) | 1.51 (1.49 to 1.52) | 4.79 (4.75 to 4.82) |
 | chronos-3-mini | clock | 3.84 | 1.68 | 5.08 |
 | chronos-3-mini | clock + sun + UTC | 3.84 | 1.69 | 5.08 |
 | chronos-3-mini-history-only | past demand only | 3.76 | 1.72 | 5.10 |
@@ -43,10 +41,10 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | lightgbm | clock | same-hour-last-week | -1.43 [-1.99, -0.93] | -1.50 [-1.77, -1.22] | -1.75 [-2.33, -1.20] |
 | lightgbm | clock + sun + UTC | same-hour-yesterday | -1.92 [-2.35, -1.50] | -0.68 [-0.80, -0.57] | -2.05 [-2.58, -1.51] |
 | lightgbm | clock + sun + UTC | same-hour-last-week | -1.43 [-1.99, -0.94] | -1.50 [-1.77, -1.22] | -1.78 [-2.35, -1.23] |
-| transformer | clock | same-hour-yesterday | -2.11 [-2.54, -1.68] | -0.83 [-0.92, -0.73] | -2.55 [-3.08, -2.00] |
-| transformer | clock | same-hour-last-week | -1.63 [-2.25, -1.08] | -1.64 [-1.93, -1.35] | -2.28 [-3.01, -1.63] |
-| transformer | clock + sun + UTC | same-hour-yesterday | -2.13 [-2.55, -1.71] | -0.83 [-0.93, -0.73] | -2.59 [-3.11, -2.07] |
-| transformer | clock + sun + UTC | same-hour-last-week | -1.65 [-2.27, -1.09] | -1.64 [-1.93, -1.36] | -2.32 [-3.05, -1.66] |
+| transformer | clock | same-hour-yesterday | -2.14 [-2.59, -1.69] | -0.82 [-0.92, -0.73] | -2.50 [-3.02, -1.96] |
+| transformer | clock | same-hour-last-week | -1.66 [-2.28, -1.11] | -1.64 [-1.92, -1.35] | -2.23 [-2.92, -1.61] |
+| transformer | clock + sun + UTC | same-hour-yesterday | -2.14 [-2.59, -1.70] | -0.84 [-0.93, -0.74] | -2.55 [-3.05, -2.05] |
+| transformer | clock + sun + UTC | same-hour-last-week | -1.66 [-2.30, -1.11] | -1.65 [-1.93, -1.37] | -2.28 [-3.00, -1.63] |
 | chronos-3-mini | clock | same-hour-yesterday | -1.41 [-1.87, -0.97] | -0.66 [-0.76, -0.56] | -2.25 [-2.66, -1.85] |
 | chronos-3-mini | clock | same-hour-last-week | -0.93 [-1.40, -0.52] | -1.47 [-1.78, -1.17] | -1.98 [-2.70, -1.40] |
 | chronos-3-mini | clock + sun + UTC | same-hour-yesterday | -1.41 [-1.87, -0.98] | -0.66 [-0.76, -0.55] | -2.26 [-2.65, -1.87] |
@@ -66,8 +64,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | same-hour-last-week | past demand only | 3.66 | 6.02 | 3.71 | 4.72 | 5.34 | 4.69 | 6.63 | 5.39 | 3.68 | 4.62 | 4.85 |
 | lightgbm | clock | 2.67 | 4.12 | 2.95 | 3.44 | 3.67 | 3.99 | 4.33 | 3.19 | 2.68 | 3.44 | 3.45 |
 | lightgbm | clock + sun + UTC | 2.63 | 4.11 | 2.91 | 3.43 | 3.64 | 4.01 | 4.30 | 3.20 | 2.66 | 3.48 | 3.44 |
-| transformer | clock | 2.61 | 4.06 | - | - | - | - | - | - | - | - | - |
-| transformer | clock + sun + UTC | 2.54 | - | - | - | - | - | - | - | - | - | - |
+| transformer | clock | 2.61 | 4.06 | 3.06 | 3.45 | 3.58 | 3.96 | 4.26 | 3.26 | 2.60 | 3.36 | 3.42 |
+| transformer | clock + sun + UTC | 2.54 | 3.87 | 2.99 | 3.49 | 3.40 | 3.96 | 4.23 | 3.15 | 2.55 | 3.42 | 3.36 |
 | chronos-3-mini | clock | 3.10 | 4.36 | 3.42 | 3.74 | 3.91 | 4.49 | 4.79 | 3.81 | 2.90 | 4.09 | 3.86 |
 | chronos-3-mini | clock + sun + UTC | 3.10 | 4.37 | 3.35 | 3.74 | 3.94 | 4.46 | 4.74 | 3.81 | 2.92 | 4.09 | 3.85 |
 | chronos-3-mini-history-only | past demand only | 3.16 | 4.33 | 3.25 | 3.82 | 4.16 | 4.53 | 5.11 | 4.04 | 3.00 | 4.04 | 3.94 |
@@ -80,8 +78,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | same-hour-last-week | past demand only | 2.13 | 3.05 | 1.81 | 2.46 | 2.65 | 1.96 | 2.95 | 1.92 | 2.43 | 1.97 | 2.33 |
 | lightgbm | clock | 1.05 | 1.58 | 1.25 | 1.41 | 1.51 | 1.35 | 1.38 | 1.21 | 1.14 | 1.16 | 1.30 |
 | lightgbm | clock + sun + UTC | 1.03 | 1.59 | 1.26 | 1.38 | 1.52 | 1.34 | 1.40 | 1.19 | 1.15 | 1.18 | 1.31 |
-| transformer | clock | 1.22 | 1.54 | - | - | - | - | - | - | - | - | - |
-| transformer | clock + sun + UTC | 1.15 | - | - | - | - | - | - | - | - | - | - |
+| transformer | clock | 1.22 | 1.54 | 1.30 | 1.32 | 1.39 | 1.32 | 1.27 | 1.24 | 1.07 | 1.19 | 1.29 |
+| transformer | clock + sun + UTC | 1.15 | 1.45 | 1.31 | 1.23 | 1.40 | 1.27 | 1.29 | 1.20 | 1.07 | 1.21 | 1.26 |
 | chronos-3-mini | clock | 1.39 | 1.54 | 1.14 | 1.57 | 1.45 | 1.34 | 1.40 | 1.29 | 1.26 | 1.35 | 1.37 |
 | chronos-3-mini | clock + sun + UTC | 1.40 | 1.55 | 1.15 | 1.58 | 1.47 | 1.35 | 1.41 | 1.30 | 1.28 | 1.36 | 1.39 |
 | chronos-3-mini-history-only | past demand only | 1.42 | 1.53 | 1.19 | 1.56 | 1.47 | 1.40 | 1.42 | 1.36 | 1.29 | 1.38 | 1.40 |
@@ -94,8 +92,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | same-hour-last-week | past demand only | 4.86 | 4.11 | 4.45 | 5.36 | 5.87 | 4.51 | 5.84 | 5.35 | 4.03 | 4.80 | 4.92 |
 | lightgbm | clock | 3.00 | 3.31 | 3.43 | 3.45 | 4.19 | 3.34 | 3.50 | 3.43 | 3.02 | 3.58 | 3.42 |
 | lightgbm | clock + sun + UTC | 2.94 | 3.29 | 3.42 | 3.43 | 4.16 | 3.30 | 3.50 | 3.42 | 3.01 | 3.60 | 3.41 |
-| transformer | clock | 3.01 | 3.26 | - | - | - | - | - | - | - | - | - |
-| transformer | clock + sun + UTC | 2.84 | - | - | - | - | - | - | - | - | - | - |
+| transformer | clock | 3.01 | 3.26 | 3.34 | 3.13 | 4.00 | 3.10 | 3.57 | 3.35 | 2.92 | 3.20 | 3.29 |
+| transformer | clock + sun + UTC | 2.84 | 3.23 | 3.18 | 3.26 | 4.03 | 3.05 | 3.56 | 3.29 | 2.87 | 3.22 | 3.25 |
 | chronos-3-mini | clock | 3.40 | 3.68 | 3.64 | 3.49 | 4.57 | 3.86 | 4.08 | 4.03 | 3.41 | 4.16 | 3.83 |
 | chronos-3-mini | clock + sun + UTC | 3.40 | 3.65 | 3.68 | 3.49 | 4.60 | 3.87 | 4.13 | 4.01 | 3.41 | 4.12 | 3.84 |
 | chronos-3-mini-history-only | past demand only | 3.57 | 3.55 | 3.91 | 3.47 | 4.61 | 3.78 | 4.09 | 3.90 | 3.32 | 3.98 | 3.82 |
@@ -104,7 +102,7 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 
 Every region and period where a model's mean error was at or above that of either simple baseline.
 
-0 of 360 comparisons.
+0 of 462 comparisons.
 
 ## Clock only against clock + sun + UTC
 
@@ -115,9 +113,9 @@ Error with sun and UTC minus error with the clock only, in MAPE points. Below ze
 | lightgbm | BC | -0.00 [-0.03, +0.02] | 0.02 | -0.01 (-0.04 to +0.03) | 7 of 10 |
 | lightgbm | Alberta | +0.00 [-0.01, +0.01] | 0.02 | +0.00 (-0.03 to +0.02) | 4 of 10 |
 | lightgbm | Ontario without NW | -0.03 [-0.06, +0.01] | 0.04 | -0.02 (-0.06 to +0.02) | 9 of 10 |
-| transformer | BC | -0.02 [-0.09, +0.04] | no training | -0.07 (-0.07 to -0.07) | 1 of 1 |
-| transformer | Alberta | -0.00 [-0.04, +0.03] | no training | -0.07 (-0.07 to -0.07) | 1 of 1 |
-| transformer | Ontario without NW | -0.04 [-0.14, +0.06] | no training | -0.17 (-0.17 to -0.17) | 1 of 1 |
+| transformer | BC | -0.00 [-0.04, +0.04] | 0.06 | -0.06 (-0.19 to +0.06) | 7 of 10 |
+| transformer | Alberta | -0.01 [-0.04, +0.01] | 0.03 | -0.03 (-0.09 to +0.03) | 5 of 10 |
+| transformer | Ontario without NW | -0.05 [-0.15, +0.04] | 0.08 | -0.04 (-0.17 to +0.13) | 7 of 10 |
 | chronos-3-mini | BC | +0.00 [-0.03, +0.03] | no training | -0.01 (-0.07 to +0.03) | 6 of 10 |
 | chronos-3-mini | Alberta | +0.01 [-0.00, +0.02] | no training | +0.01 (+0.00 to +0.02) | 0 of 10 |
 | chronos-3-mini | Ontario without NW | -0.00 [-0.03, +0.03] | no training | +0.01 (-0.04 to +0.05) | 4 of 10 |
@@ -132,8 +130,8 @@ Error with sun and UTC minus error with the clock only, in MAPE points. Below ze
 | same-hour-last-week | past demand only | -2.32 / +0.30 / +2.51 | -1.95 / -0.04 / +1.48 |
 | lightgbm | clock | -2.23 / -0.15 / +1.52 | -1.31 / -0.24 / +0.83 |
 | lightgbm | clock + sun + UTC | -2.34 / -0.18 / +1.44 | -1.35 / -0.23 / +0.83 |
-| transformer | clock | -1.19 / -0.50 / +0.19 | -0.81 / -0.35 / +0.11 |
-| transformer | clock + sun + UTC | +0.04 / +0.04 / +0.04 | +0.08 / +0.08 / +0.08 |
+| transformer | clock | -1.72 / -0.13 / +1.47 | -0.81 / -0.12 / +0.87 |
+| transformer | clock + sun + UTC | -1.79 / -0.12 / +1.48 | -0.98 / -0.15 / +0.73 |
 | chronos-3-mini | clock | -2.27 / +0.49 / +2.41 | -0.98 / +0.27 / +1.15 |
 | chronos-3-mini | clock + sun + UTC | -2.30 / +0.47 / +2.36 | -0.91 / +0.27 / +1.06 |
 | chronos-3-mini-history-only | past demand only | -2.50 / +0.22 / +2.10 | -1.03 / +0.17 / +0.98 |
@@ -213,11 +211,28 @@ Seeds in order 0, 1, 2. Runs are stored locally and aren't in git.
 | lightgbm | clock + sun + UTC | nov-2023 | 3da7a8d40cc44f3c82e6accbaee2c577 dd3f354752c44b58957e5157dd0e3527 3031b541e4c44e0c933b84f92e8456ee |
 | lightgbm | clock + sun + UTC | nov-2024 | b19ecf423dd24b33b1fa0ebb128df7c6 7a114c21b3a44b538eb5292a922a2025 c95b30f4845b4865be61c441e5dc4cf0 |
 | lightgbm | clock + sun + UTC | nov-2025 | ec3a79e8940a491789096c60e6ac59e2 e555ae9d3dae4db1939c49a7d015088f 45daf0f17d4e4110aa94e84ab5e3518e |
-| transformer | clock | tune | 374d998b6c914571ae110c5155632550 |
+| transformer | clock | tune | 374d998b6c914571ae110c5155632550 600e756c6e6a466f8e5b7cac2e92f961 af4cb49e8efc4ab58e96b5233b28e065 |
 | transformer | clock | nov-2016 | df2175dc3f824e349d8867d7fe6cccdb |
 | transformer | clock | nov-2017 | 79d7e3d108d949e6b216f2ba0dc9df5a |
-| transformer | clock + sun + UTC | tune | 7475dac7572d48e1911e75fd0130f1d2 |
+| transformer | clock | nov-2018 | 929b149644844ae8afc29e0694516898 |
+| transformer | clock | nov-2019 | b05d77eea30c4087a079ef05651602e0 |
+| transformer | clock | nov-2020 | e29c0b393ea6470d80bd94cd486bdfe6 |
+| transformer | clock | nov-2021 | d5d4c6eb8fb742f99524b2328241f942 |
+| transformer | clock | nov-2022 | c684eae8194141f49d65acd412e4e3e0 |
+| transformer | clock | nov-2023 | 63687fc2a0db47a88fef4d233a529322 |
+| transformer | clock | nov-2024 | cb2a19503015485fbabc01904d213292 ce07d61fa35a4b4b92a263c204a2a672 19736a886b554eb89337bde0a8570592 |
+| transformer | clock | nov-2025 | 901b7d91c45741969307b67cfabdc07c efada75ffd1c49088797cc0235416d77 6eabdc9bf70d4bd4b06187f36e5a1bac |
+| transformer | clock + sun + UTC | tune | 7475dac7572d48e1911e75fd0130f1d2 9dd072bcef5e4c9d8ffe863af0ef0466 15ba75de2eaf4f42a92cf3d613a4da51 |
 | transformer | clock + sun + UTC | nov-2016 | e4e0f0b568b448c3be7871ab5612e40e |
+| transformer | clock + sun + UTC | nov-2017 | 84c0b776059a4520be4d09f277de9c75 |
+| transformer | clock + sun + UTC | nov-2018 | 92fe2a85519940daabb9bb9484a6f849 |
+| transformer | clock + sun + UTC | nov-2019 | dd0c56cdff14445187382976480553b4 |
+| transformer | clock + sun + UTC | nov-2020 | 792b9cc2544c411cad4561e6b447150c |
+| transformer | clock + sun + UTC | nov-2021 | a8558747ea6440f3a9675a761295e7cf |
+| transformer | clock + sun + UTC | nov-2022 | c9abd4dada20477887ae4a73f96b44a7 |
+| transformer | clock + sun + UTC | nov-2023 | de2043143a274af882ccf78641e36247 |
+| transformer | clock + sun + UTC | nov-2024 | a40d1d180bc44f84b2e0e73cab608af6 c5ea9f0502a34db593ba5da9b1ff33e8 a8eca47da58c4da697e4d8b4f06f9e8a |
+| transformer | clock + sun + UTC | nov-2025 | ec03dcc8a0564c0e9bd4db901be9b2c0 29f2fd8fbd3d49298bffb447f6d32b2d 95e3934ea1a04aaa9f5f9015e0aa133c |
 | chronos-3-mini | clock | tune | 98139a2092324e1bb71f1b8b3cd9e03b |
 | chronos-3-mini | clock | nov-2016 | 55699e5062544f5d97fac4af3281b533 |
 | chronos-3-mini | clock | nov-2017 | 4f2bcfb217f44567801fa78efb1b3f12 |
