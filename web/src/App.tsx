@@ -6,6 +6,8 @@ const MODEL_NAMES: Record<string, string> = {
   "same-hour-last-week": "same hour last week (simple baseline)",
   "same-hour-yesterday": "same hour, latest published day (simple baseline)",
 };
+// Hosted without the service: the answers are files saved once, so nothing on the page is today's.
+const SAVED = import.meta.env.MODE === "demo";
 const modelName = (name: string) => MODEL_NAMES[name] ?? name;
 const day = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -50,8 +52,9 @@ export function App() {
     <>
       {labels.includes("synthetic") && (
         <aside className="banner" aria-label="Demo notice">
-          <strong>Demo with invented data.</strong> The demand here is synthetic and the publishing times are simulated.
-          It says nothing about the real provinces.
+          <strong>Demo with invented data.</strong> The demand {SAVED ? "in the charts" : "here"} is synthetic and the
+          publishing times are simulated. It says nothing about the real provinces.
+          {SAVED && " This is a saved copy, not a live forecast."}
         </aside>
       )}
       <header>
@@ -62,6 +65,7 @@ export function App() {
         </p>
       </header>
       <main>
+        {SAVED && <Measured />}
         <ForecastSection value={forecast} />
         <MissSection value={scores} />
         <CompareSection value={comparisons} />
@@ -75,10 +79,48 @@ export function App() {
   );
 }
 
+// From docs/RESULTS.md, clock-hour models.
+const NOV_2025 = [
+  ["Same hour last week", "4.62", "1.97", "4.80"],
+  ["Chronos (pretrained)", "4.09", "1.35", "4.16"],
+  ["LightGBM", "3.44", "1.16", "3.58"],
+  ["Transformer (small, trained here)", "3.36", "1.19", "3.20"],
+];
+
+function Measured() {
+  return (
+    <section aria-labelledby="measured">
+      <h2 id="measured">Measured on real data so far</h2>
+      <p>
+        Average error (MAPE) in November 2025, an ordinary year when every region changed its clocks. Lower is better.
+        The real November 2026 data hasn't been analysed yet, so the question above has no answer.
+      </p>
+      <div className="scroll" tabIndex={0} role="region" aria-label="Average error in November 2025">
+        <table>
+          <thead>
+            <tr>
+              {["Model", ...REGIONS.map((r) => r.name)].map((h) => <th scope="col" key={h}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {NOV_2025.map(([name, ...errors]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                {errors.map((e, i) => <td key={i}>{e}%</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>Everything below shows how the page works, using invented data.</p>
+    </section>
+  );
+}
+
 function ForecastSection({ value }: { value: Loaded<Forecast> }) {
   const date = value.state === "ready" ? value.data?.window_date : undefined;
   const now = today();
-  const title = !date || date === now ? "Today's forecast" : date > now ? "Tomorrow's forecast" : "Latest forecast";
+  const title = SAVED ? "A day's forecast" : !date || date === now ? "Today's forecast" : date > now ? "Tomorrow's forecast" : "Latest forecast";
   return (
     <section aria-labelledby="forecast">
       <h2 id="forecast">{title}</h2>
@@ -90,7 +132,7 @@ function ForecastSection({ value }: { value: Loaded<Forecast> }) {
           <>
             <p>
               {day(f.window_date)}. Model: {modelName(f.model)}.
-              {f.window_date < now && <strong> This is not today's: the daily job hasn't published one.</strong>}
+              {!SAVED && f.window_date < now && <strong> This is not today's: the daily job hasn't published one.</strong>}
             </p>
             <HourPanels
               label="Forecast demand by hour"
@@ -121,7 +163,7 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
   const none = value.state === "ready" && !value.data?.latest.some((m) => m.window_date === yesterday);
   return (
     <section aria-labelledby="miss">
-      <h2 id="miss">{none ? "Latest miss" : "Yesterday's miss"}</h2>
+      <h2 id="miss">{none || SAVED ? "Latest miss" : "Yesterday's miss"}</h2>
       <Show value={value} empty="No scores yet.">
         {(s) =>
           s.latest.length === 0 ? (
@@ -138,7 +180,7 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
                 digits={0}
                 panels={s.latest.map((m) => ({
                   region: m.region,
-                  note: `${m.window_date === yesterday ? "Yesterday" : day(m.window_date)}: off by ${m.models[m.headline_model]!.mape.toFixed(2)}% on average`,
+                  note: `${!SAVED && m.window_date === yesterday ? "Yesterday" : day(m.window_date)}: off by ${m.models[m.headline_model]!.mape.toFixed(2)}% on average`,
                   lines: [
                     { name: "Forecast", tone: "main", points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })) },
                     { name: "Actual demand", tone: "other", points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_mw })) },
