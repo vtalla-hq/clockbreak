@@ -1,0 +1,27 @@
+# An outside clock for the live record. The job that makes forecasts runs on the owner's machine, whose clock they
+# control. This run's log, kept by GitHub, shows that the coming day's forecast had already been pushed.
+# Does nothing until infra/live.env is switched to yes.
+name: witness
+on:
+  schedule:
+    - cron: "10 3 * * *" # after infra/daily.sh and before midnight in Ontario. A late start reports a failure.
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: seal
+        run: grep '^CLOCKBREAK_UNSEAL=' infra/live.env >> "$GITHUB_OUTPUT"
+      - if: steps.seal.outputs.CLOCKBREAK_UNSEAL == 'yes'
+        uses: actions/checkout@v7.0.1
+        with: {ref: live-record, path: record, fetch-depth: 0}
+      - if: steps.seal.outputs.CLOCKBREAK_UNSEAL == 'yes'
+        uses: astral-sh/setup-uv@v10.4.2
+        with: {version: "0.14.0"}
+      - if: steps.seal.outputs.CLOCKBREAK_UNSEAL == 'yes'
+        run: |
+          uv sync --locked --no-default-groups
+          uv run --no-sync python -m api.record record --expect-next-day
