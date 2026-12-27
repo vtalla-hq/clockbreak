@@ -17,6 +17,7 @@ Average error (MAPE, %) in November 2025, an ordinary year. Lower is better.
 | Same hour last week | 4.62 | 1.97 | 4.80 |
 | Chronos (pretrained) | 4.09 | 1.35 | 4.16 |
 | LightGBM | 3.44 | 1.16 | 3.58 |
+| Transformer (small, trained here) | 3.36 | 1.19 | 3.20 |
 
 Ranges, commands, machine and dates: [docs/RESULTS.md](docs/RESULTS.md).
 
@@ -49,9 +50,9 @@ uv run python -m clockbreak.evaluate --model baselines.naive:SameHourLastWeek --
 ## Limits and what's not done
 
 - The PyTorch model built from scratch: [docs/OWNER_TASK.md](docs/OWNER_TASK.md).
-- Some Transformer runs, the November 2026 comparison and the live daily forecasts.
+- The November 2026 comparison and the live daily forecasts.
 - The daily job uses the two simple baselines so far. ONNX export is written, but no trained model has gone through it.
-- The simulation can't include people choosing new habits, so "nothing broke" may not hold for the real change.
+- The simulated change was tried on LightGBM, not on the Transformer or Chronos. It can't include people choosing new habits, so "nothing broke" may not hold for the real change.
 - The alarm rang in 1 of 20 simulated winters, no more often than with no change. It hasn't been shown to detect anything.
 
 ## Tests
