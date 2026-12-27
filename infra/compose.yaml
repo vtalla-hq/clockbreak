@@ -1,0 +1,26 @@
+# Look at it with SYNTHETIC data:  docker compose -f infra/compose.yaml --profile demo up --build
+# Serve a real record:             CLOCKBREAK_RECORD=/path/to/record docker compose -f infra/compose.yaml up --build
+name: clockbreak
+services:
+  api:
+    build: {context: .., dockerfile: infra/Dockerfile}
+    image: clockbreak:local
+    ports: ["${CLOCKBREAK_LISTEN:-127.0.0.1:8000}:8000"]
+    volumes: ["${CLOCKBREAK_RECORD:-demo-record}:/record:ro"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      demo: {condition: service_completed_successfully, required: false}
+  demo:
+    profiles: [demo]
+    image: clockbreak:local
+    build: {context: .., dockerfile: infra/Dockerfile}
+    command: ["sh", "-c", "test -d /record/forecasts || python -m api.demo /record"]
+    volumes: ["demo-record:/record"]
+volumes:
+  demo-record:
