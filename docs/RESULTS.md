@@ -63,6 +63,9 @@ BC and Alberta had skipped the fall-back. It never happened, and it says nothing
   clock input by an hour made errors worse in every case, by 0.04 to 0.19 points for LightGBM. Last-layer tuning was
   only tried on a small stand-in network and gained nothing clear. No "percent recovered" is given, because there was no
   clear damage to recover.
+- **What does cost something: outdated clock rules.** That failed repair feeds the model the clock BC and Alberta would
+  have had if they had still fallen back, which is what software with old time zone data computes. So in this simulation
+  the same 0.04 to 0.19 points is the price of not updating the rules, and no other repair clearly added to that.
 - **Drift alarm:** 0.60 (Alberta) and 1.09 (BC) false alarms per normal year, against a target of at most 1. It rang
   within 28 days in 0 of 10 simulated Alberta winters and 1 of 10 in BC, and equally often when nothing had changed. So
   no detection delay can be claimed for this simulated change.
