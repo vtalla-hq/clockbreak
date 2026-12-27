@@ -5,8 +5,8 @@
 
 Repair, for each year: train one model as the harness would for nov-YYYY. Then live through two versions of that
 winter, the real one and one where BC and Alberta skipped the fall-back (SIMULATED). Repair with the first 3, 7, 14
-or 28 days after the change, and score everything on the same later days, once day 28 is published and up to
-22 December. The real winter shows what a repair gains when nothing broke, so that can be taken off.
+or 28 days after the change. Each repair forecasts from the first day it could have been in use, up to 22 December.
+The real winter shows what a repair gains when nothing broke, so that can be taken off.
 """
 
 import argparse
@@ -29,7 +29,9 @@ from . import drift, repair, simulate
 from .jump import parse_years
 
 CHANGED = ("BC", "AB")
-FIRST_SCORED = 32  # days after the change. BC's day 28 is published at the end of day 30
+USABLE_AFTER = 4  # a repair with n days is in use from day n + 4: BC's day n is published as day n + 3 begins
+COMMON_START = max(repair.DAYS) + USABLE_AFTER  # from here every repair can be compared on the same days
+NEXT_DAYS = 14
 LAST_SCORED = (12, 22)  # stop before Christmas, which would swamp a one-hour effect
 OUT = evaluate.ROOT / "data" / "adapt"  # not committed
 
@@ -56,7 +58,7 @@ def repair_year(
     """Daily MAPE per world, method, days of new data and region."""  # fmt: skip
     period = evaluate.get_period(f"nov-{year}", data)
     change = period.change
-    first, last = change + timedelta(days=FIRST_SCORED), date(year, *LAST_SCORED)
+    first, last = change + timedelta(days=1), date(year, *LAST_SCORED)
     base = make_model()
     inputs = {"feature_set": base.feature_set, "weather": base.weather}
     out, files = [], []
@@ -72,9 +74,7 @@ def repair_year(
         ):
             with simulate.clocks(zones) if zones else nullcontext():
                 target = build_windows(demand, first, last, **inputs)
-                issue = target.rows["issue_utc"].min()
-                past = build_windows(demand, train_start, change + timedelta(days=max(days)),
-                                     published_by=issue, **inputs).complete()  # fmt: skip
+                past = build_windows(demand, train_start, change + timedelta(days=max(days)), **inputs).complete()
                 day = past.rows["window_date"]
                 old, new = day <= pd.Timestamp(period.train_end), day > pd.Timestamp(change)
                 tune = past.subset((day >= pd.Timestamp(period.tune[0])) & (day <= pd.Timestamp(period.tune[1])))
@@ -93,9 +93,10 @@ def repair_year(
                                 done = repair.repair(method, base, make_model, windows, tune, is_new)
                         except repair.NotApplicable:
                             break
-                        w = target
+                        w, start = target, change + timedelta(days=n + USABLE_AFTER if n else 1)
                         if done.old_clock and old_rule:  # in the real winter the old rule is the real clock
                             w = build_windows(demand, first, last, feature_tz=old_rule, **inputs)
+                        w = w.subset(w.rows["window_date"] >= pd.Timestamp(start))
                         pred = predictions.predict(done.model, w, demand, run.info.run_id, scenario, method, n)
                         files.append(pred)
                         scored = metrics.score_rows(pred, demand)
@@ -124,16 +125,22 @@ def _draw_rows(years: np.ndarray, draws: int, seed: int = 0):
         yield np.concatenate(rows)
 
 
-def recovery_table(daily: pd.DataFrame, draws: int = metrics.DRAWS) -> pd.DataFrame:
-    """Days of new data versus error recovered, all years pooled. Give it one model and feature set.
+def recovery_table(daily: pd.DataFrame, first=COMMON_START, last=None, days=None, draws=metrics.DRAWS) -> pd.DataFrame:
+    """Error recovered on days `first` to `last` after the change, all years pooled, by every repair or only those
+    with `days` of new data. Give it one model and feature set.
 
     damage    what the simulated change cost the untouched model: its MAPE there minus in the real winter
     gain      how much a repair lowers MAPE in the simulated winter
     net       gain minus the same repair's gain in the real winter, which has nothing to do with the clock
     recovered net / damage in percent. Blank when damage isn't clearly above zero: a share of nothing means nothing
     """
+    change = pd.to_datetime(daily["year"].map({y: evaluate.november_change(y) for y in daily["year"].unique()}))
+    age = (pd.to_datetime(daily["window_date"]) - change).dt.days
+    keep = (age >= first) & (age <= (last or 999))
+    if days is not None:
+        keep &= daily["days"].isin([0, days])
     out = []
-    for region, d in daily.groupby("region"):
+    for region, d in daily[keep].groupby("region"):
         wide = d.pivot(index=["year", "window_date"], columns=["world", "method", "days"], values="mape").dropna()
         values, columns = wide.to_numpy(), list(wide.columns)
         rows = _draw_rows(wide.index.get_level_values("year").to_numpy(), draws)
@@ -157,6 +164,25 @@ def recovery_table(daily: pd.DataFrame, draws: int = metrics.DRAWS) -> pd.DataFr
                 )
             out.append(row)
     return pd.DataFrame(out)
+
+
+def right_away_table(daily: pd.DataFrame, draws=metrics.DRAWS) -> pd.DataFrame:
+    """The same, on the 14 days after each repair could go into use. Rows for different `days` cover different days."""
+    parts = []
+    for n in sorted(set(daily["days"]) - {0}):
+        first = n + USABLE_AFTER
+        t = recovery_table(daily, first, first + NEXT_DAYS - 1, n, draws)
+        parts.append(t.assign(new_days=n, scored=f"{first}-{first + NEXT_DAYS - 1}"))
+    return pd.concat(parts, ignore_index=True)
+
+
+def damage_by_age(daily: pd.DataFrame, draws=metrics.DRAWS) -> pd.DataFrame:
+    """What the simulated change costs an untouched model, by days since the change. Takes drift_year's output."""
+    d = daily.assign(method="none", days=0)
+    spans = ((1, 3), (4, 7), (8, 14), (15, 28), (29, 45))
+    return pd.concat(
+        [recovery_table(d, a, b, draws=draws).assign(span=f"{a}-{b}") for a, b in spans], ignore_index=True
+    )
 
 
 def drift_year(make_model: Callable, data: Demand, year: int, train_start: date = config.TRAIN_START) -> pd.DataFrame:

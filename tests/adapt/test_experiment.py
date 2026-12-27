@@ -4,12 +4,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from adapt.experiment import drift_year, recovery_table, repair_year
+from adapt.experiment import USABLE_AFTER, damage_by_age, drift_year, recovery_table, repair_year, right_away_table
 from adapt.reference import TinyNet
 from clockbreak import predictions
-from clockbreak.config import REGIONS
+from clockbreak.config import ISSUE_LEAD_HOURS, REGIONS
 from clockbreak.data import load_demand
-from clockbreak.evaluate import SealedError
+from clockbreak.evaluate import SealedError, november_change
 from clockbreak.synthetic import write_synthetic
 
 
@@ -19,7 +19,7 @@ def _daily(noise=0.0):
     level = {("real", "none", 0): 3, ("real", "retrain", 7): 2.5, ("simulated", "none", 0): 5,
              ("simulated", "retrain", 7): 3.5}  # fmt: skip
     for year in range(2015, 2021):
-        for day in pd.date_range(f"{year}-12-03", periods=20):
+        for day in pd.date_range(f"{year}-11-02", periods=50):
             for (world, method, days), v in level.items():
                 rows.append((year, day, "BC", world, method, days, v + rng.normal(0, noise)))
     return pd.DataFrame(rows, columns=["year", "window_date", "region", "world", "method", "days", "mape"])
@@ -28,6 +28,22 @@ def _daily(noise=0.0):
 def test_recovered_share_leaves_out_what_a_repair_gains_anyway():
     row = recovery_table(_daily(), draws=50).set_index("method").loc["retrain"]
     assert (row["damage"], row["gain"], row["net"], row["recovered"]) == pytest.approx((2, 1.5, 1, 50))
+
+
+def test_right_away_scores_only_the_two_weeks_after_a_repair_goes_live():
+    d = _daily()
+    age = (d["window_date"] - d["year"].map({y: pd.Timestamp(november_change(y)) for y in range(2015, 2021)})).dt.days
+    d.loc[~age.between(11, 24), "mape"] = 1000  # 7 days of data: in use from day 11
+    row = right_away_table(d, draws=20).set_index("method").loc["retrain"]
+    assert (row["damage"], row["net"], row["scored"]) == (pytest.approx(2), pytest.approx(1), "11-24")
+
+
+def test_damage_by_age_finds_when_the_damage_fades():
+    d = _daily()
+    d = d[d["method"] == "none"]
+    age = (d["window_date"] - d["year"].map({y: pd.Timestamp(november_change(y)) for y in range(2015, 2021)})).dt.days
+    d.loc[(age > 14) & (d["world"] == "simulated"), "mape"] = 3
+    assert damage_by_age(d, draws=20)["damage"].tolist() == pytest.approx([2, 2, 2, 0, 0])
 
 
 def test_ranges_hold_the_truth_and_no_share_is_given_without_damage():
@@ -47,7 +63,12 @@ def test_repair_and_drift_end_to_end_on_synthetic_data(private_mlflow):
     methods = {("none", 0), ("shift_clock", 0)} | {
         (m, n) for m in ("retrain", "fine_tune_last_layer", "reweight_recent") for n in (3, 7)}  # fmt: skip
     assert seen == {(w, m, n) for w in ("real", "simulated") for m, n in methods}
-    assert out["window_date"].min() == pd.Timestamp("2025-12-04") and out["window_date"].max().day == 22
+    first = out.groupby(["method", "days"])["window_date"].min()
+    assert first["none", 0] == pd.Timestamp("2025-11-03") and out["window_date"].max() == pd.Timestamp("2025-12-22")
+    for n in (3, 7):  # in use only once the last new day was published everywhere, before the first issue time
+        assert first["retrain", n] == pd.Timestamp("2025-11-02") + pd.Timedelta(days=n + USABLE_AFTER)
+        published = pd.Timestamp("2025-11-03") + pd.Timedelta(days=n, hours=max(r.lag_hours for r in REGIONS.values()))
+        assert published <= first["retrain", n] - pd.Timedelta(hours=ISSUE_LEAD_HOURS)
 
     pred = predictions.read(private_mlflow / "p" / f"{out['run_id'].iloc[0]}.parquet")
     assert set(pred["adapt_method"]) == {m for m, _ in methods}
