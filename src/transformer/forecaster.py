@@ -24,7 +24,8 @@ from clockbreak.forecaster import Forecaster  # noqa: E402
 from clockbreak.windows import HORIZON  # noqa: E402
 
 # Chosen on January to October 2026 by baselines.run_models; one choice for both feature sets.
-DEFAULTS = {"width": 96, "layers": 3, "dropout": 0.1, "lr": 1e-3, "epochs": 12, "batch": 128}
+DEFAULTS = {"width": 96, "layers": 3, "dropout": 0.1, "lr": 1e-3, "epochs": 24, "batch": 128}
+ATTENTION = [SDPBackend.FLASH_ATTENTION, SDPBackend.MATH]  # flash was 3 times faster on an RTX 3060, and repeatable
 SPREAD = 0.15  # demand / level - 1 is roughly this big, so divide by it
 MAX_GAP = ISSUE_LEAD_HOURS + max(r.lag_hours for r in REGIONS.values())
 
@@ -111,7 +112,7 @@ class TransformerForecaster(Forecaster):
                     done = (epoch * steps + step + 1) / (s["epochs"] * steps)
                     opt.param_groups[0]["lr"] = s["lr"] * min(done / 0.05, (1 + math.cos(math.pi * done)) / 2)
                     tokens, place, y = (t[rows.to(self.device)] for t in data)
-                    with sdpa_kernel(SDPBackend.MATH), torch.autocast(self.device, torch.bfloat16):
+                    with sdpa_kernel(ATTENTION), torch.autocast(self.device, torch.bfloat16):
                         guess = net(tokens, place)
                     opt.zero_grad()
                     (guess.float() - y).abs().mean().backward()
@@ -144,7 +145,7 @@ class TransformerForecaster(Forecaster):
     @torch.no_grad()
     def _run(self, net, tokens, place):
         net.eval()
-        with sdpa_kernel(SDPBackend.MATH):
+        with sdpa_kernel(ATTENTION):
             return torch.cat([net(t, p) for t, p in zip(tokens.split(256), place.split(256), strict=True)])
 
     def predict(self, windows):
