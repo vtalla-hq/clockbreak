@@ -10,6 +10,7 @@ data/checkpoints. It can't unseal anything.
 import argparse
 import json
 import time
+from importlib import import_module
 from itertools import product
 
 import mlflow
@@ -28,7 +29,12 @@ SPECS = {
 TRAINED = ("lightgbm", "transformer")
 SEEDS = (0, 1, 2)
 NOVEMBERS = tuple(f"nov-{y}" for y in range(2016, 2026))
-# Each entry changes the module's DEFAULTS. Picked by the mean error over regions and both feature sets, seed 0.
+# Where the search started; each entry of GRID changes one thing. Scored by the mean error over regions and both
+# feature sets, seed 0. The winner is written into the module's DEFAULTS by hand.
+START = {
+    "lightgbm": {"learning_rate": 0.05, "num_leaves": 63, "min_data_in_leaf": 100, "chunk": 200, "max_chunks": 15},
+    "transformer": {"width": 96, "layers": 3, "dropout": 0.1, "lr": 1e-3, "epochs": 12, "batch": 128},
+}
 GRID = {
     "lightgbm": [
         {},
@@ -56,20 +62,29 @@ def find_runs(data_version: str, purpose: str | None = None):
 
 def key(run):
     p = run.data.params
-    return p["model"], p["feature_set"], int(p["seed"]), p["period"], run.data.tags["settings_changed"]
+    settings = p["settings"] if p["model"] in TRAINED else "{}"
+    return p["model"], p["feature_set"], int(p["seed"]), p["period"], settings
+
+
+def defaults(model: str) -> str:
+    if model not in TRAINED:
+        return "{}"
+    return json.dumps(import_module(SPECS[model].partition(":")[0]).DEFAULTS, sort_keys=True)
 
 
 def jobs(stage: str, model: str):
     trained = model in TRAINED
     sets = ("clock",) if model.startswith("same-hour") or model.endswith("history-only") else ("clock", "clock_sun")
     if stage == "grid":
-        return [(model, fs, 0, "tune", json.dumps(g, sort_keys=True)) for g, fs in product(GRID[model], sets)]
+        tried = [json.dumps(START[model] | g, sort_keys=True) for g in GRID[model]]
+        return [(model, fs, 0, "tune", settings) for settings, fs in product(tried, sets)]
     # Seed 0 of everything comes before seed 1 of anything, so a stopped session still leaves a full table.
+    used = defaults(model)
     seeds = SEEDS if trained else (0,)
     every = product(seeds, ("tune", *NOVEMBERS), sets)
     # A Transformer fit takes minutes, so its extra seeds cover only the tune period and the two newest Novembers.
     few = ("tune", *NOVEMBERS[-2:])
-    return [(model, fs, s, p, "{}") for s, p, fs in every if s == 0 or model != "transformer" or p in few]
+    return [(model, fs, s, p, used) for s, p, fs in every if s == 0 or model != "transformer" or p in few]
 
 
 def main(argv=None):
@@ -83,18 +98,16 @@ def main(argv=None):
     done = {key(r) for r in find_runs(data.version, a.stage)}
     todo = [j for j in jobs(a.stage, a.model) if j not in done]
     print(f"{len(todo)} runs to do", flush=True)
-    for name, feature_set, seed, period, changed in todo:
+    for name, feature_set, seed, period, settings in todo:
         if time.monotonic() - started > 60 * a.minutes:
             break
         began = time.monotonic()
-        extra = {"checkpoint_dir": ROOT / "data" / "checkpoints", **json.loads(changed)} if name in TRAINED else {}
+        extra = {"checkpoint_dir": ROOT / "data" / "checkpoints", **json.loads(settings)} if name in TRAINED else {}
         model = load_model(SPECS[name], feature_set=feature_set, seed=seed, **extra)
         run_id, result = evaluate(model, data, period)
-        client = mlflow.MlflowClient()
-        client.set_tag(run_id, "settings_changed", changed)
-        client.set_tag(run_id, "purpose", a.stage)
+        mlflow.MlflowClient().set_tag(run_id, "purpose", a.stage)
         scores = " ".join(f"{r} {result[f'{r}.mape']:.2f}" for r in REGION_NAMES)
-        print(f"{name} {feature_set} seed {seed} {period} {changed}: {scores} | {run_id}", end=" ")
+        print(f"{name} {feature_set} seed {seed} {period} {settings}: {scores} | {run_id}", end=" ")
         print(f"{time.monotonic() - began:.0f}s", flush=True)
 
 

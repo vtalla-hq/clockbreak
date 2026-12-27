@@ -15,7 +15,7 @@ from .common import early_stopping_split, levels, log_fit
 
 LOADS = ["load_latest_same_hour", "load_7d", "load_14d", "load_mean_last_24h"]
 # Chosen on January to October 2026 by baselines.run_models; one choice for both feature sets.
-DEFAULTS = {"learning_rate": 0.05, "num_leaves": 63, "min_data_in_leaf": 100, "chunk": 200, "max_chunks": 15}
+DEFAULTS = {"learning_rate": 0.05, "num_leaves": 31, "min_data_in_leaf": 100, "chunk": 200, "max_chunks": 15}
 PATIENCE = 2  # chunks without improvement
 
 

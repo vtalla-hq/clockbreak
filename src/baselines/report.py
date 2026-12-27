@@ -17,7 +17,7 @@ from clockbreak import metrics, predictions
 from clockbreak.data import load_demand
 from clockbreak.evaluate import ROOT, get_period
 
-from .run_models import NOVEMBERS, REGION_NAMES, SEEDS, SPECS, find_runs, jobs
+from .run_models import NOVEMBERS, REGION_NAMES, SEEDS, SPECS, defaults, find_runs, jobs, key
 
 LABEL = {"BC": "BC", "AB": "Alberta", "ON_EX_NW": "Ontario without NW"}
 BASELINES = [("same-hour-yesterday", "clock"), ("same-hour-last-week", "clock")]
@@ -58,6 +58,8 @@ def main():
     runs = defaultdict(dict)  # (model, inputs) -> period -> seed -> run
     for r in reversed(finals):  # newest wins
         p = r.data.params
+        if key(r)[-1] != defaults(p["model"]):
+            continue  # made with settings that were later replaced
         runs[p["model"], p["feature_set"]].setdefault(p["period"], {})[int(p["seed"])] = r
     order = list(dict.fromkeys((m, fs) for name in SPECS for m, fs, *_ in jobs("final", name)))
     missing = sorted(
@@ -111,7 +113,8 @@ def main():
         f"Real data, `data_version` {data.version}, weather `none`. Nothing from 1 November 2026 on was read.\n",
         "MAPE is in percent and lower is better. LightGBM has "
         f"{len(SEEDS)} seeds everywhere; the Transformer has {len(SEEDS)} on the tune period and the two newest "
-        "Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. Square brackets are 95% block-bootstrap "
+        "Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. "
+        "Square brackets are 95% block-bootstrap "
         "ranges (7-day blocks), which cover the choice of days, not of seeds. Regions have different data delays, so "
         "don't compare error levels between them.\n",
     ]  # fmt: skip
@@ -201,8 +204,9 @@ def main():
 
     out.append("## How settings were chosen\n")
     out.append(
-        "Tune period, seed 0, mean MAPE over the three regions. The row with the lowest mean of both input sets is "
-        "used everywhere, for both sets.\n"
+        "Tune period, seed 0, mean MAPE over the three regions. The cheapest setting within 0.01 points of the best "
+        "mean is used everywhere, for both input sets; that tolerance was set after seeing LightGBM's rows, which "
+        "barely differ.\n"
     )
     chosen = defaultdict(dict)
     for r in reversed(grid):
@@ -211,9 +215,10 @@ def main():
         chosen[p["model"], json.dumps(json.loads(p["settings"]), sort_keys=True)][p["feature_set"]] = score
     rows = []
     for (model, settings), s in sorted(chosen.items(), key=lambda kv: (kv[0][0], np.mean(list(kv[1].values())))):
+        used = "yes" if settings == defaults(model) else ""
         both = f"{np.mean(list(s.values())):.3f}" if len(s) == 2 else "-"
-        rows.append([model, f"`{settings}`", *(f"{s[f]:.3f}" if f in s else "-" for f in INPUTS), both])
-    out.append(table(["Model", "Settings", *INPUTS.values(), "Mean"], rows))
+        rows.append([model, f"`{settings}`", *(f"{s[f]:.3f}" if f in s else "-" for f in INPUTS), both, used])
+    out.append(table(["Model", "Settings", *INPUTS.values(), "Mean", "Used"], rows))
 
     out.append("## Limits\n")
     out.append(
