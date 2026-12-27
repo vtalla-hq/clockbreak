@@ -46,3 +46,28 @@ Losses to a simple baseline: 0 of 360 comparisons.
 **Not finished: 29 planned runs.**
 
 <!-- models:end -->
+
+## Simulated clock changes, repairs and the drift alarm
+Full tables, ranges, commands and MLflow runs: [RESULTS_ADAPT.md](RESULTS_ADAPT.md). Real demand from past winters
+(`data_version` 5eb222bd8b34), Windows 11, Ryzen 7 5800X, CPU. Runs of 2026-12-26 (commit 016237d; naive November
+tables c8be991) and 2026-12-27 (sun and UTC inputs, e763f1d).
+
+**The simulated change broke nothing, so no repair could be ranked.** SIMULATED means past winters altered to look as if
+BC and Alberta had skipped the fall-back. It never happened, and it says nothing yet about November 2026.
+
+- **Damage:** over 13 simulated winters LightGBM got no clearly worse in any period after the change, with or without sun
+  and UTC inputs. In BC's first three days, with clock inputs, it did better by 0.20 points [0.05, 0.37].
+- **Likely reason:** next to the same clock hour, simulated demand differs from real demand by 0.87% in BC and 0.52% in
+  Alberta on average. The model knows the clock hour and sees recent demand, so little is new to it.
+- **Repairs:** retraining and reweighting made no consistent difference with 3, 7, 14 or 28 days of data. Shifting the
+  clock input by an hour made errors worse in every case, by 0.04 to 0.19 points for LightGBM. Last-layer tuning was
+  only tried on a small stand-in network and gained nothing clear. No "percent recovered" is given, because there was no
+  clear damage to recover.
+- **Drift alarm:** 0.60 (Alberta) and 1.09 (BC) false alarms per normal year, against a target of at most 1. It rang
+  within 28 days in 0 of 10 simulated Alberta winters and 1 of 10 in BC, and equally often when nothing had changed. So
+  no detection delay can be claimed for this simulated change.
+- **Normal years vary a lot:** in real past Novembers, LightGBM's BC jump minus Ontario's ran from -2.25 to +1.55 points
+  (2016-2025), and from -2.32 to +5.49 for the weekly baseline (2010-2025). A 2026 value inside those limits is not
+  evidence of a break.
+
+The simulation can't capture people changing their habits, and its size rests on a fitted split between habit and sun.
