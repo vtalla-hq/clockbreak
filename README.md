@@ -3,7 +3,11 @@
 Tests which demand forecasts get worse when a region stops changing its clocks, and how fast they can be repaired.
 BC and Alberta stopped in November 2026; Ontario (without its Northwest zone) did not and is the control.
 
-Status: shared base and two simple baselines. No trained models yet, and no November 2026 results.
+**So far: a simulated clock change on 13 past winters broke nothing.** LightGBM forecast about as well after it as before,
+so no repair could be ranked. Feeding the model outdated clock rules did cost 0.04 to 0.19 points. The real November 2026
+data is still sealed. Numbers and ranges: [docs/RESULTS.md](docs/RESULTS.md).
+
+Not done: the PyTorch model built from scratch, some Transformer runs, November 2026 and live forecasts.
 
 ```
 uv sync
@@ -20,5 +24,6 @@ CPU build back.
 - [Contract](docs/CONTRACT.md): splits, data lags, interfaces, who owns which folder
 - [Owner's task](docs/OWNER_TASK.md): building the PyTorch model
 - [Results](docs/RESULTS.md) and [prior art](docs/PRIOR_ART.md)
+- [20 questions about the code](docs/DEFEND.md) and [decisions](docs/decisions/)
 
 Not for real grid operations.

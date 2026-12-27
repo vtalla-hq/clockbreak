@@ -1,0 +1,112 @@
+# Defend it: 20 questions about this code
+
+Practise aloud, with the file open at the line given. Line numbers were checked when this page was written; if the code
+moved, search for the function name. **You write** marks code that isn't there yet: answer it from your own version.
+
+## The idea
+
+**1. What did you test, in one sentence?**
+Whether models that forecast tomorrow's electricity demand get worse when a region stops changing its clocks, and how fast they can be
+repaired.
+`README.md:3`
+
+**2. What did you find?**
+In simulated clock changes on past winters, nothing broke, so no repair could be ranked. November 2026 is still sealed. If you
+have unsealed it since, give that answer here.
+`docs/RESULTS.md:55`
+
+**3. Isn't "nothing happened" a failed project?**
+No. I expected damage, built a test that could show it, and it didn't. The likely reason: the model is told the clock hour, and
+people follow the clock. What did cost accuracy was feeding the model outdated clock rules.
+`docs/RESULTS.md:66`
+
+**4. Could your simulation be too weak to break anything?**
+It could, and I say so. It can't include people changing their habits. I checked one part: in all 15 past years the fitted habits
+matched the real clock better than the old one, in every region.
+`src/adapt/simulate.py:13`, `docs/RESULTS_ADAPT.md:25`
+
+## Fair forecasting
+
+**5. How do you make sure the model doesn't see the future?**
+Forecasts are issued at 18:00 the day before, and only demand already published by then is allowed. Each region has its own delay. All
+demand goes through one class that enforces it.
+`src/clockbreak/windows.py:113`, `src/clockbreak/config.py:18`
+
+**6. How would you know if it leaked anyway?**
+A check wrecks every value that wasn't published yet and forecasts again. If any forecast moves, the run fails. It tries three
+windows per region, so a leak that only shows up in rare windows could get past.
+`src/clockbreak/leakage.py:29`, `src/clockbreak/leakage.py:21`
+
+**7. Why do windows start at local midnight?**
+If they started at a fixed UTC hour, the position in the window would tell a clock-only model the UTC time. The comparison between
+the two input sets would be spoiled.
+`docs/CONTRACT.md:38`
+
+**8. Why is Ontario the control, and why without the Northwest?**
+Ontario kept changing its clocks. Part of its Northwest stopped, so that zone is subtracted.
+`src/clockbreak/data.py:57`
+
+**9. BC's error rose more than Ontario's. Is that proof of a break?**
+Not alone. In November 2025, when nothing unusual happened, the gap for a simple baseline was already 2.09 points with a range above
+zero. I compare 2026 with ten or more ordinary Novembers.
+`docs/RESULTS.md:23`, `src/adapt/jump.py:66`
+
+**10. How do you get the ranges?**
+I resample whole weeks of days, not single hours, because hours next to each other aren't independent. 28 days is only four
+blocks, so the ranges are rough.
+`src/clockbreak/metrics.py:32`
+
+## The models
+
+**11. Why these models?**
+Two rules of thumb as the bar, LightGBM as the usual strong choice for tables, a small Transformer, and Chronos, which was
+trained by someone else. If all of them behave the same way, the result isn't about one design.
+`src/baselines/gbm.py:28`, `src/baselines/pretrained.py:23`
+
+**12. Could Chronos have seen your test data in training?**
+Possibly, for older years. Its card gives a cutoff of January 2025, so only November 2025 and later are certainly new to it.
+`src/baselines/pretrained.py:3`
+
+**13. Walk me through your network and training loop.** *You write.*
+Say why you picked an LSTM or a temporal CNN, what each layer's shape is, and what happens in one training step.
+`docs/OWNER_TASK.md:36`, `docs/OWNER_TASK.md:47`
+
+**14. Your training stops halfway. What do you save?** *You write.*
+The network, the optimiser, the losses and the epoch. Without the optimiser's running averages the resumed run differs from an
+unbroken one, and a test compares the two.
+`docs/OWNER_TASK.md:54`
+
+## Repairs and the alarm
+
+**15. Which repairs did you compare?**
+Retraining, giving recent days more weight, tuning only the last layer, and shifting the clock input by an hour. Each got 3, 7, 14 or 28
+days of new data. The gain the same repair makes in a normal winter is subtracted.
+`src/adapt/repair.py:25`, `src/adapt/repair.py:80`
+
+**16. How does the drift alarm work, and does it?**
+It adds up how much worse than usual each day is and rings above a limit. The limit is set on earlier years to allow about one false
+alarm a year. It met that roughly, and it missed almost every simulated change, because there was almost nothing to catch.
+`src/adapt/drift.py:32`, `src/adapt/drift.py:49`
+
+## Honesty
+
+**17. How can you show a forecast was made in advance?**
+Each forecast is one git commit, made before its day starts and never changed. A check goes through the history and drops any file that
+breaks the rule. Commit times come from my own computer, so real proof needs the outside record on GitHub.
+`api/record.py:123`, `api/README.md:37`
+
+**18. Did you tune on the test data?**
+Settings were picked on January to October 2026, and scores for those months are marked as flattering. November 2026 can't be loaded
+without a switch that only I turn.
+`src/clockbreak/evaluate.py:31`, `src/clockbreak/data.py:40`
+
+**19. What breaks first under load?**
+The web service on one CPU kept up with 100 requests a second and topped out near 165; after that people wait. It serves saved files
+and never runs a model on request, so I would add a cache in front before anything else.
+`infra/loadtest/RESULTS.md:13`, `api/app.py:63`
+
+**20. Did AI write this, and what would you do differently?**
+Say it plainly: AI tools wrote the harness, the other models and the tests; I wrote the PyTorch network and its training loop
+and can explain them. Say so only if it's true on the day you're asked. Differently: I would add archived weather forecasts. Temperature
+drives demand, and leaving it out makes every model worse than a real one.
+`docs/CONTRACT.md:62`
