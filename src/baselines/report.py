@@ -22,6 +22,7 @@ from .run_models import NOVEMBERS, REGION_NAMES, SEEDS, SPECS, defaults, find_ru
 LABEL = {"BC": "BC", "AB": "Alberta", "ON_EX_NW": "Ontario without NW"}
 BASELINES = [("same-hour-yesterday", "clock"), ("same-hour-last-week", "clock")]
 INPUTS = {"clock": "clock", "clock_sun": "clock + sun + UTC"}
+START_MARK, END_MARK = "<!-- models:start -->", "<!-- models:end -->"
 
 
 def table(head, rows):
@@ -55,6 +56,8 @@ def gpu():
 def main():
     data = load_demand()
     finals, grid = find_runs(data.version, "final"), find_runs(data.version, "grid")
+    if any(r.data.tags["unsealed"] != "False" for r in finals + grid):
+        raise SystemExit("a run used unsealed data; this report must not include it")
     runs = defaultdict(dict)  # (model, inputs) -> period -> seed -> run
     for r in reversed(finals):  # newest wins
         p = r.data.params
@@ -110,7 +113,8 @@ def main():
         "uv run --no-sync python -m baselines.report\n```\n",
         f"Machine: {platform.system()} {platform.release()}, {platform.processor()}, {gpu()}. {packages}. ",
         f"Runs: {dates[0]:%Y-%m-%d} to {dates[-1]:%Y-%m-%d} UTC, from commits {', '.join(commits)}. "
-        f"Real data, `data_version` {data.version}, weather `none`. Nothing from 1 November 2026 on was read.\n",
+        f"Real data, `data_version` {data.version}, weather `none`. "
+        "Every run used sealed data: demand from 1 November 2026 on was dropped on loading.\n",
         "MAPE is in percent and lower is better. LightGBM has "
         f"{len(SEEDS)} seeds everywhere; the Transformer has {len(SEEDS)} on the tune period and the two newest "
         "Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. "
@@ -206,7 +210,9 @@ def main():
     out.append(
         "Tune period, seed 0, mean MAPE over the three regions. The cheapest setting within 0.01 points of the best "
         "mean is used everywhere, for both input sets; that tolerance was set after seeing LightGBM's rows, which "
-        "barely differ.\n"
+        "barely differ. The first grid runs started before their code was committed. The Transformer's grid ran on "
+        "PyTorch's slower attention code; later fits use the faster one, which rounds differently. Its seed 0 scores "
+        "on the tune period reuse the grid's fit.\n"
     )
     chosen = defaultdict(dict)
     for r in reversed(grid):
@@ -240,6 +246,32 @@ def main():
     out.append(table([*head, "Period", "Runs"], rows))
     path = ROOT / "docs" / "RESULTS_MODELS.md"
     path.write_text("\n".join(out), encoding="utf-8", newline="\n")
+
+    # The short version, between markers in the shared results file. Everything outside them belongs to others.
+    rows = [
+        [*title(w), *(f"{np.mean(value(w, p, f'{r}.mape')):.2f}" for p in ("tune", "nov-2025") for r in REGION_NAMES)]
+        for w in shown if "nov-2025" in runs[w]
+    ]  # fmt: skip
+    block = [
+        START_MARK,
+        "## Trained and pretrained models\n",
+        f"Real data (`data_version` {data.version}), no weather. Run {dates[0]:%Y-%m-%d} to {dates[-1]:%Y-%m-%d} UTC "
+        f"on {platform.system()} {platform.release()}, {gpu()}, from commits {', '.join(commits)}. Written by "
+        "`python -m baselines.report`; the run commands, ranges, seeds, all ten past Novembers, losses, limits and "
+        "MLflow runs are in [RESULTS_MODELS.md](RESULTS_MODELS.md).\n",
+        "MAPE in percent, mean over seeds. Settings were picked on the 2026 period, so those three columns are "
+        "flattering for LightGBM and the Transformer.\n",
+        table([*head, *(f"{n}: {LABEL[r]}" for n in ("Jan-Oct 2026", "Nov 2025") for r in REGION_NAMES)], rows),
+        f"Losses to a simple baseline: {len(losses)} of {compared} comparisons.\n",
+        *([f"**Not finished: {len(missing)} planned runs.**\n"] if missing else []),
+        END_MARK,
+    ]
+    shared = ROOT / "docs" / "RESULTS.md"
+    text = shared.read_text(encoding="utf-8")
+    if START_MARK in text:
+        before, _, rest = text.partition(START_MARK)
+        text = before + "\n".join(block) + rest.partition(END_MARK)[2]
+        shared.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {path}; {len(missing)} planned runs missing")
 
 
