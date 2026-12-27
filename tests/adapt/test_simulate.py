@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from adapt.simulate import clocks, fall_back, skip_fall_back, split_check, stopped_clock
+from adapt.simulate import change_size, clocks, fall_back, skip_fall_back, split_check, stopped_clock
 from clockbreak.config import REGIONS
 from clockbreak.data import Demand
 from clockbreak.features import solar_elevation
@@ -83,3 +83,10 @@ def test_a_day_without_a_clock_change_is_refused():
         fall_back("BC", date(2020, 11, 8))
     with pytest.raises(ValueError, match="did not change its clocks"):
         fall_back("BC", date(2026, 11, 1))  # the real skipped one
+
+
+def test_change_size_is_large_by_the_sun_and_small_by_the_clock():
+    """Demand is mostly habit here, so it moves a lot in real time and little on the clock."""
+    data, _ = _known_demand(habit_size=0.3, dark_size=0.02)
+    size = change_size(data, CHANGE, "BC")
+    assert size["same_moment"] > 2 and size["same_clock"] < 0.5 * size["same_moment"]

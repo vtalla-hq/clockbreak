@@ -182,3 +182,21 @@ def split_check(data: Demand, name: str, change: date, days: int = 28) -> dict[s
         return float(100 * (left - left.groupby(day).transform("mean")).std())
 
     return {"real_clock": error(tz), "old_clock": error(stopped_clock(name, change))}
+
+
+def change_size(data: Demand, change: date, name: str, days: int = 28) -> dict[str, float]:
+    """How far the simulation moves demand, as mean percent, on the days after the change.
+
+    same_moment  against the real demand of the same instant: how much the habits moved
+    same_clock   against the real demand of the same day and clock hour: what is new to a model that knows the clock
+    """
+    sim = skip_fall_back(data, change, (name,))
+    real_tz, new_tz = REGIONS[name].tz, sim.zones[name]
+    first, last = change + timedelta(days=1), change + timedelta(days=days + 1)
+    hours = pd.date_range(local_midnight(first, new_tz), local_midnight(last, new_tz), freq="h", inclusive="left")
+    wall = hours.tz_convert(new_tz).tz_localize(None)
+    new, old = sim.data.load[name].reindex(hours).to_numpy(), data.load[name]
+    at_clock = old.reindex(wall.tz_localize(real_tz).tz_convert("UTC")).to_numpy()
+    at_moment = old.reindex(hours).to_numpy()
+    return {k: float(100 * np.nanmean(np.abs(new / v - 1))) for k, v in
+            (("same_moment", at_moment), ("same_clock", at_clock))}  # fmt: skip
