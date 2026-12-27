@@ -2,8 +2,11 @@
 
 Tests which electricity demand forecasts get worse when a region stops changing its clocks, and how fast they can be repaired.
 
-BC and Alberta stopped in November 2026. Ontario, without its Northwest zone, did not and is the comparison. There is no live
-site yet, and this isn't for real grid operations.
+BC and Alberta stopped in November 2026. Ontario, without its Northwest zone, did not and is the comparison. This isn't
+for real grid operations.
+
+**Site:** https://clockbreak.vercel.app, with the November 2025 scores below and a saved copy of the forecast page on invented data.
+There are no live forecasts yet.
 
 ## What has been measured
 

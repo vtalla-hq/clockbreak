@@ -20,6 +20,9 @@ The demo runs the real job with invented demand and a **simulated clock**, so it
 | `/api/comparisons` | before/after backtests, newest first |
 | `/metrics` | Prometheus |
 
+**The hosted copy** has no service behind it. `python -m api.snapshot data/demo-record web/demo` saves these answers as files, from
+synthetic records only, and Vercel runs `npm run build:demo` in `web/`.
+
 ## Starting the live forecasts (owner)
 Real demand from 1 November 2026 on is sealed. After Project A's main regression:
 
