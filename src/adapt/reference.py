@@ -41,9 +41,10 @@ class TinyNet(Forecaster):
         x, mean = self._table(train)
         self.typical = float(mean.mean())
         self.mu, self.sd = x.mean(0), np.maximum(x.std(0), 1e-3)
-        self.y_scale = 1.0
-        self.y_scale = float(self._tensors(train)[1].std())
-        x, y = self._tensors(train)
+        y = np.log(train.targets().ravel() / mean)
+        self.y_scale = float(y.std())
+        x = torch.from_numpy((x - self.mu) / self.sd)
+        y = torch.from_numpy((y / self.y_scale).astype("float32"))
         self.net = nn.Sequential(nn.Linear(x.shape[1], 64), nn.ReLU(), nn.Linear(64, 1))
         optimiser = torch.optim.Adam(self.net.parameters(), lr=self.lr)
         for _ in range(self.epochs):
