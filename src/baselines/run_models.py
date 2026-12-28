@@ -23,10 +23,11 @@ SPECS = {
     "same-hour-last-week": "baselines.naive:SameHourLastWeek",
     "lightgbm": "baselines.gbm:LightGBMForecaster",
     "transformer": "transformer.forecaster:TransformerForecaster",
+    "scratch-net": "model.forecaster:ScratchForecaster",
     "chronos-3-mini": "baselines.pretrained:ChronosZeroShot",
     "chronos-3-mini-history-only": "baselines.pretrained:ChronosHistoryOnly",
 }
-TRAINED = ("lightgbm", "transformer")
+TRAINED = ("lightgbm", "transformer", "scratch-net")
 SEEDS = (0, 1, 2)
 NOVEMBERS = tuple(f"nov-{y}" for y in range(2016, 2026))
 # Where the search started; each entry of GRID changes one thing. Scored by the mean error over regions and both
@@ -34,6 +35,7 @@ NOVEMBERS = tuple(f"nov-{y}" for y in range(2016, 2026))
 START = {
     "lightgbm": {"learning_rate": 0.05, "num_leaves": 63, "min_data_in_leaf": 100, "chunk": 200, "max_chunks": 15},
     "transformer": {"width": 96, "layers": 3, "dropout": 0.1, "lr": 1e-3, "epochs": 12, "batch": 128},
+    "scratch-net": {"hidden": 64, "dropout": 0.1, "lr": 1e-3, "epochs": 10, "batch": 128},
 }
 GRID = {
     "lightgbm": [
@@ -44,6 +46,7 @@ GRID = {
         {"learning_rate": 0.025},
     ],
     "transformer": [{}, {"width": 64, "layers": 2}, {"lr": 3e-4}, {"dropout": 0.0}, {"epochs": 24}],
+    "scratch-net": [{}, {"hidden": 32}, {"hidden": 128}, {"lr": 3e-3}, {"dropout": 0.0}, {"epochs": 20}],
 }
 REGION_NAMES = ("BC", "AB", "ON_EX_NW")
 

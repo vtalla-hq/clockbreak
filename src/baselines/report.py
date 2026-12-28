@@ -107,7 +107,7 @@ def main():
         "```\n# without a GPU: uv sync --locked --group baselines",
         "uv sync --locked --no-group cpu --extra cuda --group baselines",
         "# then, with CLOCKBREAK_STAGED_DIR set, for each model:",
-        "uv run --no-sync python -m baselines.run_models grid --model lightgbm      # and transformer",
+        "uv run --no-sync python -m baselines.run_models grid --model lightgbm      # and transformer, scratch-net",
         "uv run --no-sync python -m baselines.run_models final --model lightgbm     # and every other model:",
         f"# {', '.join(m for m in SPECS if m != 'lightgbm')}",
         "uv run --no-sync python -m baselines.report\n```\n",
@@ -115,7 +115,7 @@ def main():
         f"Runs: {dates[0]:%Y-%m-%d} to {dates[-1]:%Y-%m-%d} UTC, from commits {', '.join(commits)}. "
         f"Real data, `data_version` {data.version}, weather `none`. "
         "Every run used sealed data: demand from 1 November 2026 on was dropped on loading.\n",
-        "MAPE is in percent and lower is better. LightGBM has "
+        "MAPE is in percent and lower is better. LightGBM and scratch-net (the temporal CNN in `src/model`) have "
         f"{len(SEEDS)} seeds everywhere; the Transformer has {len(SEEDS)} on the tune period and the two newest "
         "Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. "
         "Square brackets are 95% block-bootstrap "
@@ -127,8 +127,8 @@ def main():
 
     out.append("## January to October 2026 (the tune period)\n")
     out.append(
-        "Trained through 2025. LightGBM and Transformer settings were picked on these same days, so their scores "
-        "here are flattering.\n"
+        "Trained through 2025. LightGBM, Transformer and scratch-net settings were picked on these same days, so "
+        "their scores here are flattering.\n"
     )
     rows = [[*title(w), *(spread(value(w, "tune", f"{r}.mape")) for r in REGION_NAMES)] for w in shown]
     out.append(table(head + [LABEL[r] for r in REGION_NAMES], rows))
@@ -212,7 +212,9 @@ def main():
         "mean is used everywhere, for both input sets; that tolerance was set after seeing LightGBM's rows, which "
         "barely differ. The first grid runs started before their code was committed. The Transformer's grid ran on "
         "PyTorch's slower attention code; later fits use the faster one, which rounds differently. Its seed 0 scores "
-        "on the tune period reuse the grid's fit.\n"
+        "on the tune period reuse the grid's fit. scratch-net's grid was committed before any of its runs. Its layers "
+        "and loss were picked before that, by training through 2024 and comparing errors on all of 2025, so its "
+        "November 2025 score isn't fully blind either.\n"
     )
     chosen = defaultdict(dict)
     for r in reversed(grid):
@@ -260,7 +262,7 @@ def main():
         "`python -m baselines.report`; the run commands, ranges, seeds, all ten past Novembers, losses, limits and "
         "MLflow runs are in [RESULTS_MODELS.md](RESULTS_MODELS.md).\n",
         "MAPE in percent, mean over seeds. Settings were picked on the 2026 period, so those three columns are "
-        "flattering for LightGBM and the Transformer.\n",
+        "flattering for LightGBM, the Transformer and scratch-net.\n",
         table([*head, *(f"{n}: {LABEL[r]}" for n in ("Jan-Oct 2026", "Nov 2025") for r in REGION_NAMES)], rows),
         f"Losses to a simple baseline: {len(losses)} of {compared} comparisons.\n",
         *([f"**Not finished: {len(missing)} planned runs.**\n"] if missing else []),
