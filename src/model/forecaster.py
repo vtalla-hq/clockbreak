@@ -18,7 +18,8 @@ from .network import DemandNet
 from .train import batch_loss
 from .train import train as run_training
 
-DEFAULTS = {"hidden": 64, "dropout": 0.1, "lr": 1e-3, "epochs": 10, "batch": 128}
+# Chosen on January to October 2026 by baselines.run_models; one choice for both feature sets.
+DEFAULTS = {"hidden": 64, "dropout": 0.1, "lr": 1e-3, "epochs": 20, "batch": 128}
 LAST_LR = 0.05  # the learning rate falls by the same factor every epoch, towards this share of where it began
 
 
