@@ -154,7 +154,7 @@ https://arxiv.org/abs/2610.13676
 
 ### Data traps found on the way
 
-- **Ontario control:** the operator's zonal file has a separate Northwest column (551 of 15,280 MW in the last hour of 24 December). Subtract it for a cleaner control. The zone may not match the 90th meridian exactly. ([file](https://reports-public.ieso.ca/public/DemandZonal/PUB_DemandZonal_2026.csv))
+- **Ontario control:** the operator's zonal file has a separate Northwest column (3.6% of Ontario demand in the last hour of 24 December). Subtract it for a cleaner control. The zone may not match the 90th meridian exactly. ([file](https://reports-public.ieso.ca/public/DemandZonal/PUB_DemandZonal_2026.csv))
 - **Ontario timestamps:** that file has 24 rows on both 2026 clock-change days, which points to fixed standard time all year. Convert to local time before building clock inputs.
 - **Alberta timestamps:** the operator's home page says all data after 1 November is in Alberta Time and that the correct label will appear in Q1 2027 ([AESO](https://www.aeso.ca/)). Another project reports the hour column was renamed from `Date (MST)` to `Date (MDT)` from the October 2026 file ([pull request](https://github.com/raahem-cad/aeso-supply-log/pull/1)). **A one-hour labelling mistake here would look exactly like the effect being studied, so test for it.**
 - **BC data:** hourly load is published for January to November 2026, with yearly files back to 2001 and a current hourly file that lags by a day or more ([BC Hydro](https://www.bchydro.com/energy-in-bc/operations/transmission/transmission-system/balancing-authority-load-data/historical-transmission-data.html)). I did not manage to open the files, so their time labels are unverified.

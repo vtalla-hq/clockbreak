@@ -7,7 +7,7 @@ For whoever continues this work. Trust only what you re-run. Rules: `~/portfolio
 | D1a: code in `src/model/`, tests, settings grid on January to October 2026, settings and seeds committed | In progress (Opus builder) |
 | D1b: review by a new Opus agent, second look by Neon | Waiting for D1a |
 | D1c: three seeds on ten past Novembers, report regenerated | Waiting for D1b |
-| D2: plan committed, then the real November 2026 change scored once, repair chart | Waiting for D1 |
+| D2: rules committed in `docs/decisions/06`. Code: `src/adapt/real_change.py`, `adapt.experiment --unseal`. Still to add: a `change` stage in `baselines.run_models` (nov-2026, needs `--unseal`) | Waiting for D1 |
 | Site: real results in place of invented charts | Waiting for D2 |
 | P1: data-terms scan, secrets scan, fresh clone, README, DEFEND, OWNER_TASK as a walkthrough | In progress |
 
@@ -18,3 +18,13 @@ For whoever continues this work. Trust only what you re-run. Rules: `~/portfolio
 - `CLOCKBREAK_STAGED_DIR=../last-clock-change/data/staged`, sealed `data_version` 5eb222bd8b34.
 - November 2026 is still sealed in this repo. Nothing has been run with `--unseal` on real data.
 - One training job at a time, through `bash ~/portfolio/slot.sh`. `baselines.run_models` skips finished runs and resumes fits.
+
+## Data-terms scan (P1), 28 December 2026
+Every blob in every commit, the live site, CI artifacts and releases were checked.
+- **Raw or hourly operator data: none.** No data file was ever committed; the largest blob is `uv.lock`.
+- `web/demo/api/*` (commit 7dea5dd), also what the site serves: invented demand. Rebuilding it with `clockbreak.synthetic` gives the same
+  version, ed0192861fcf, and all 72 hourly values to 0.05 MW. The files on the site are byte for byte those in git.
+- `docs/PRIOR_ART.md` line 157, from commit bd4092f: two real IESO figures, one hour of Ontario and Northwest demand, quoted with a link.
+  Now a percentage in the current file; the two numbers stay in history. IESO's terms allow limited use with a notice.
+- `docs/RESULTS*.md` and the site hold average errors worked out from operator data, not demand.
+- CI artifacts: seven gitleaks reports, no data. No releases, no other branches.
