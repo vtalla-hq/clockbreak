@@ -8,24 +8,24 @@ web/src/real-change.json. Only averages of forecast error leave here, never dema
 
 import argparse
 import json
-from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
+import mlflow
 import numpy as np
 import pandas as pd
 
 from baselines.report import INPUTS, LABEL, gpu, table, title
-from baselines.run_models import NOVEMBERS, SPECS, defaults, find_runs, key
+from baselines.run_models import NOVEMBERS, SPECS, defaults, find_runs, jobs, key
 from clockbreak import metrics, predictions
 from clockbreak.data import load_demand
 from clockbreak.evaluate import ROOT, get_period, november_change
 
-from .experiment import NEXT_DAYS, OUT, USABLE_AFTER
+from .experiment import CHANGED, NEXT_DAYS, OUT, USABLE_AFTER
 from .jump import ALL_HOURS, CONTROL, jump_table
 from .report import LABELS
 
 MAIN = [("lightgbm", "clock"), ("transformer", "clock"), ("scratch-net", "clock")]
-CHANGED = ("BC", "AB")
+REPAIRED = [("lightgbm", "clock"), ("lightgbm", "clock_sun"), ("scratch-net", "clock")]
 YEAR = 2026
 PAST = tuple(int(n[-4:]) for n in NOVEMBERS)
 PLACE = ["region", "window_date", "step", "local_hour"]
@@ -51,9 +51,19 @@ def compare(scored: pd.DataFrame, year: int, days_after: int | None = None) -> p
     return jump_table(scored, period.change, period.first_day, last).set_index(["region", "local_hour"])
 
 
+def sides(scored: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Mean error before and after the change by region, for models shown without a range."""
+    change = pd.Timestamp(november_change(year))
+    before, after = (scored[m].groupby("region")["ape"].mean() for m in
+                     (scored["window_date"] < change, scored["window_date"] > change))  # fmt: skip
+    return pd.DataFrame({"before": before, "after": after})
+
+
 def gains(daily: pd.DataFrame) -> pd.DataFrame:
     """Points of MAPE each repair gained over doing nothing in the 14 days after it could go into use."""
-    daily = daily[daily["world"] == "real"].drop_duplicates(["year", "region", "window_date", "method", "days"])
+    daily = daily[daily["world"] == "real"]
+    if daily.duplicated(["year", "region", "window_date", "method", "days"]).any():
+        raise ValueError("a winter was scored twice; delete one of the files")
     change = pd.to_datetime(daily["year"].map({y: november_change(y) for y in daily["year"].unique()}))
     daily = daily.assign(age=(pd.to_datetime(daily["window_date"]) - change).dt.days)
     untouched = daily[daily["method"] == "none"].set_index(["year", "region", "age"])["mape"]
@@ -72,111 +82,89 @@ def gains(daily: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def one_setting(name: str, daily: pd.DataFrame) -> None:
+    """Winters repaired with different model settings can't be compared."""
+    used = {mlflow.get_run(i).data.params["settings"] for i in daily["run_id"].unique()}
+    if len(used) != 1:
+        raise SystemExit(f"{name}: the winters were run with different settings: {sorted(used)}")
+
+
 def repair_rows(model: str, feature_set: str) -> pd.DataFrame:
     """One row per region, repair and number of new days: 2026 next to the lowest and highest ordinary winter."""
     name = f"repair-{model}-{feature_set}"
     files = [f for folder in (OUT / name, OUT / f"real-{name}") for f in sorted(folder.glob("*.csv"))]
-    g = gains(pd.concat([pd.read_csv(f, parse_dates=["window_date"]) for f in files], ignore_index=True))
+    have = sorted(int(f.stem) for f in files)
+    if have != [*PAST, YEAR]:
+        raise SystemExit(f"{name}: needs one file for each of {PAST[0]} to {YEAR}, found {have}")
+    daily = pd.concat([pd.read_csv(f, parse_dates=["window_date"]) for f in files], ignore_index=True)
+    one_setting(name, daily)
+    return against_past(gains(daily)).assign(model=model, feature_set=feature_set)
+
+
+def against_past(g: pd.DataFrame) -> pd.DataFrame:
     now, past = g[g["year"] == YEAR], g[g["year"].isin(PAST)]
-    spread = past.groupby(["region", "method", "days"])["gain"].agg(["min", "median", "max", "size"]).reset_index()
-    if (spread["size"] != len(PAST)).any():
-        raise SystemExit(f"{name}: needs all of {PAST[0]}-{PAST[-1]}")
-    out = now.drop(columns="year").merge(spread.drop(columns="size"), on=["region", "method", "days"])
-    helped = (out["gain"] > out["max"]) & (out["method"] != "shift_clock")
-    return out.assign(model=model, feature_set=feature_set, helped=helped)
+    spread = past.groupby(["region", "method", "days"])["gain"].agg(["min", "max", "size"]).reset_index()
+    out = now.drop(columns="year").merge(spread, on=["region", "method", "days"], how="outer")
+    if out.isna().any(axis=None) or (out["size"] != len(PAST)).any():
+        raise SystemExit("a repair is missing in some year")
+    return out.assign(helped=(out["gain"] > out["max"]) & (out["method"] != "shift_clock"))
 
 
 def signed(v) -> str:
     return f"{v:+.2f}"
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--unseal", action="store_true", required=True, help="the owner's decision only")
-    p.parse_args(argv)
-    sealed_version, data = load_demand().version, load_demand(unseal=True)
-    runs = defaultdict(lambda: defaultdict(dict))  # (model, inputs) -> year -> seed -> run
-    for r in reversed(find_runs(sealed_version, "final") + find_runs(data.version, "change")):
-        model, inputs, seed, period, settings = key(r)
-        if period.startswith("nov-") and settings == defaults(model):
-            runs[model, inputs][int(period[-4:])][seed] = r
+def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
+    """The report's sections and the numbers for the web page.
 
-    scored = {}
-    for who, years in runs.items():
-        for year, seeds in years.items():
-            files = [ROOT / "data" / "predictions" / f"{r.info.run_id}.parquet" for r in seeds.values()]
-            scored[who, year] = average([metrics.score_rows(predictions.read(f), data) for f in files])
-    years = (*PAST, YEAR)
-    order = [w for w in ((m, fs) for m in SPECS for fs in INPUTS) if w in runs]
-    if gaps := [(w, y) for w in order for y in years if (w, y) not in scored]:
-        raise SystemExit(f"missing runs: {gaps}")
-
+    scored: ((model, inputs), year) -> that model's percent error by forecast hour, for every year in PAST and YEAR
+    """
+    years, regions = (*PAST, YEAR), (*CHANGED, CONTROL)
+    order = list(dict.fromkeys(w for w, _ in scored))
     combined = {y: average([scored[w, y] for w in MAIN]) for y in years}
     whole = {y: compare(combined[y], y) for y in years}
     week = {y: compare(combined[y], y, 7) for y in years}
+    each = {w: {y: sides(scored[w, y], y) for y in years} for w in order}
 
-    def pick(tables, region, hour=ALL_HOURS, column="jump_minus_ontario"):
-        return {y: float(t.loc[(region, hour), column]) for y, t in tables.items()}
-
-    def past_of(values):
-        return [values[y] for y in PAST]
+    def beyond(tables, region, hour=ALL_HOURS):
+        return {y: float(t.loc[(region, hour), "jump_minus_ontario"]) for y, t in tables.items()}
 
     def against(values):
-        old = past_of(values)
+        old = [values[y] for y in PAST]
         rank = 1 + sum(v > values[YEAR] for v in old)
         return [signed(values[YEAR]), f"{signed(min(old))} to {signed(max(old))}", f"{rank} of {len(years)}"]
 
-    each = {w: {y: compare(scored[w, y], y) for y in years} for w in order}
-    regions = (*CHANGED, CONTROL)
-    main_values = {r: pick(whole, r) for r in CHANGED}
-    verdicts = {r: verdict(v[YEAR], past_of(v)) for r, v in main_values.items()}
+    def alone(w, region):
+        rise = {y: t["after"] - t["before"] for y, t in each[w].items()}
+        return {y: float(r[region] - r[CONTROL]) for y, r in rise.items()}
 
-    # The hour that stands out most, held against the largest such hour of each ordinary year.
-    hours = {r: {y: max(pick({y: whole[y]}, r, h)[y] for h in range(24)) for y in years} for r in CHANGED}
-    peak = {r: max(range(24), key=lambda h, r=r: whole[YEAR].loc[(r, h), "jump_minus_ontario"]) for r in CHANGED}
-
-    repairs = pd.concat([repair_rows("lightgbm", "clock"), repair_rows("lightgbm", "clock_sun"),
-                         repair_rows("scratch-net", "clock")], ignore_index=True)  # fmt: skip
-
-    change_runs = [(w, s, r) for w in order for s, r in sorted(runs[w][YEAR].items())]
-    dates = sorted(datetime.fromtimestamp(r.info.start_time / 1000, UTC) for *_, r in change_runs)
-    commits = sorted({r.data.tags["git_commit"][:7] for *_, r in change_runs})
+    main_values = {r: beyond(whole, r) for r in CHANGED}
+    verdicts = {r: verdict(v[YEAR], [v[y] for y in PAST]) for r, v in main_values.items()}
+    ranges = {r: whole[YEAR].loc[(r, ALL_HOURS), ["jump_minus_ontario_lo", "jump_minus_ontario_hi"]] for r in CHANGED}
     out = [
-        "# Results: the real change of 1 November 2026\n",
-        "Written by `python -m adapt.real_change --unseal`. Don't edit by hand. The rules were committed before "
-        "November 2026 was opened: [decisions/06](decisions/06-judging-november-2026.md).\n",
-        f"Real data, `data_version` {data.version} with November 2026 opened. Runs of {dates[0]:%Y-%m-%d} to "
-        f"{dates[-1]:%Y-%m-%d} UTC on Windows 11, {gpu()}, from commits {', '.join(commits)}.\n",
-        "```\nuv run --no-sync python -m baselines.run_models change --unseal --model <each model>\n"
-        "python -m adapt.experiment repair --unseal --years 2026 --train-years 5 --model <LightGBM or scratch-net>\n"
-        "python -m adapt.experiment repair --real-only --years 2016-2025 --train-years 5 --model <scratch-net>\n"
-        "python -m adapt.real_change --unseal\n```\n",
-        "All numbers are points of MAPE. A rise is the 28 days after 1 November against the 28 before. "
-        "\"Beyond Ontario\" takes off Ontario's rise. Ranges are 95%, from resampled weeks, and rough: 28 days is "
-        "four blocks.\n",
         "## 1. Did forecasts get worse?\n",
         "The three models trained here, told only the clock hour, averaged.\n",
         table(["Region", "Rise beyond Ontario, 2026", "Range", "Ten ordinary Novembers", "Rank, 1 = worst", "Verdict"],
-              [[LABEL[r], against(v)[0],
-                "[{:+.2f}, {:+.2f}]".format(*(whole[YEAR].loc[(r, ALL_HOURS), f"jump_minus_ontario_{e}"]
-                                              for e in ("lo", "hi"))),
-                *against(v)[1:], verdicts[r]] for r, v in main_values.items()]),
+              [[LABEL[r], against(v)[0], "[{:+.2f}, {:+.2f}]".format(*ranges[r]), *against(v)[1:], verdicts[r]]
+               for r, v in main_values.items()]),
         "Every year. The first three columns are plain rises, before taking off Ontario's.\n",
-        table(["Year", *(f"{LABEL[r]}" for r in regions), *(f"{LABEL[r]} beyond Ontario" for r in CHANGED)],
+        table(["Year", *(LABEL[r] for r in regions), *(f"{LABEL[r]} beyond Ontario" for r in CHANGED)],
               [[y, *(signed(whole[y].loc[(r, ALL_HOURS), "jump"]) for r in regions),
                 *(signed(main_values[r][y]) for r in CHANGED)] for y in years]),
         "### Side numbers, not used for the verdict\n",
         "Many are shown, so some will look unusual by chance.\n",
-        table(["What", "Region", "2026", "Ten ordinary Novembers", "Rank, 1 = worst"],
-              [["First 7 days after the change", LABEL[r], *against(pick(week, r))] for r in CHANGED]
-              + [[f"Hour that rose most (2026: {peak[r]:02d}:00)", LABEL[r], *against(hours[r])] for r in CHANGED]),
+        "First 7 days after the change alone, rise beyond Ontario:\n",
+        table(["Region", "2026", "Ten ordinary Novembers", "Rank, 1 = worst"],
+              [[LABEL[r], *against(beyond(week, r))] for r in CHANGED]),
         "Each model alone, rise beyond Ontario:\n",
         table(["Model", "Inputs", "Region", "2026", "Ten ordinary Novembers", "Rank, 1 = worst"],
-              [[*title(w), LABEL[r], *against(pick(each[w], r))] for w in order for r in CHANGED]),
+              [[*title(w), LABEL[r], *against(alone(w, r))] for w in order for r in CHANGED]),
         "Average error in the 28 days before and after, 2026:\n",
         table(["Model", "Inputs", *(LABEL[r] for r in regions)],
-              [[*title(w), *("{:.2f} → {:.2f}".format(*each[w][YEAR].loc[(r, ALL_HOURS), ["mape_before", "mape_after"]])
-                             for r in regions)] for w in order]),
+              [[*title(w), *("{:.2f} → {:.2f}".format(*each[w][YEAR].loc[r]) for r in regions)] for w in order]),
+        "Each hour of the day, rise beyond Ontario, the three models averaged:\n",
+        table(["Local hour", *(f"{LABEL[r]}: {what}" for r in CHANGED for what in ("2026", "ordinary", "rank"))],
+              [[f"{h:02d}:00", *(c for r in CHANGED for c in against(beyond(whole, r, h)))] for h in range(24)]),
         "## 2. Which repair helped?\n",
         "Points of MAPE gained over doing nothing, in the 14 days after each repair could go into use. In brackets: "
         "the lowest and highest gain of the same repair in ten ordinary winters. Bold: above all ten.\n",
@@ -197,37 +185,103 @@ def main(argv=None):
     tried = repairs[repairs["region"].isin(CHANGED) & (repairs["method"] != "shift_clock")]
     out += [
         f"In BC and Alberta {int(tried['helped'].sum())} of {len(tried)} cells are above all ten ordinary winters. "
-        f"Chance alone would give about {len(tried) / (len(PAST) + 1):.0f}, though neighbouring cells aren't "
-        "independent.\n",
-        "Shifting the clock input does nothing in an ordinary winter, or in Ontario, so it has a range instead.\n",
-        "## MLflow runs\n",
-        table(["Model", "Inputs", "Seed", "Run"], [[*title(w), s, f"`{r.info.run_id}`"] for w, s, r in change_runs]),
+        f"Chance alone would give about {len(tried) / len(years):.0f}, though neighbouring cells aren't independent.\n",
+        "Shifting the clock input does nothing in an ordinary winter, or in Ontario, so it has a range instead. "
+        "Fourteen days are only two blocks, so that range is very rough.\n",
+        "### Percent of lost accuracy recovered\n",
     ]
-    (ROOT / "docs" / "RESULTS_2026.md").write_text("\n".join(out), encoding="utf-8", newline="\n")
+    worse = [r for r in CHANGED if verdicts[r].startswith("worse")]
+    if worse:
+        lost = repairs[repairs["region"].isin(worse)]
+        out += [
+            "A repair's gain as a share of the region's main number in part 1. Rough: the days and models differ.\n",
+            table(["Model", "Inputs", "Region", "Repair", "Days of new data", "Share"],
+                  [[*title((c.model, c.feature_set)), LABEL[c.region], LABELS[c.method], c.days,
+                    f"{100 * c.gain / main_values[c.region][YEAR]:.0f}%"] for c in lost.itertuples()]),
+        ]  # fmt: skip
+    else:
+        out.append("Not given: neither region was worse than in every ordinary November.\n")
 
     def rounded(v):
         return round(float(v), 3)
 
     page = {
-        "written": str(date.today()),
         "rises": [
             {"year": y, **{r: rounded(whole[y].loc[(r, ALL_HOURS), "jump"]) for r in regions},
              "beyond": {r: rounded(main_values[r][y]) for r in CHANGED}} for y in years
         ],
+        "ranges": {r: [rounded(v) for v in ranges[r]] for r in CHANGED},
         "verdicts": verdicts,
         "models": [
-            {"model": w[0], "inputs": w[1],
-             **{r: [rounded(v) for v in each[w][YEAR].loc[(r, ALL_HOURS), ["mape_before", "mape_after"]]]
-                for r in regions}} for w in order
+            {"model": w[0], "inputs": w[1], **{r: [rounded(v) for v in each[w][YEAR].loc[r]] for r in regions}}
+            for w in order
         ],
         "repairs": [
             {"model": c.model, "region": c.region, "method": c.method, "days": int(c.days), "helped": bool(c.helped),
-             **{k: rounded(getattr(c, k)) for k in ("gain", "lo", "hi", "min", "median", "max")}}
+             **{k: rounded(getattr(c, k)) for k in ("gain", *(("lo", "hi") if c.method == "shift_clock"
+                                                             else ("min", "max")))}}
             for c in repairs[repairs["feature_set"] == "clock"].itertuples()
         ],
     }  # fmt: skip
+    return out, page
+
+
+def collect(found: list) -> dict:
+    """(model, inputs) -> year -> seed -> run. Every planned seed must be there: a mean over fewer isn't the plan."""
+    runs = {}
+    for r in found:  # newest first
+        model, inputs, seed, period, settings = key(r)
+        if period.startswith("nov-") and settings == defaults(model):
+            runs.setdefault(((model, inputs), int(period[-4:])), {}).setdefault(seed, r)
+    planned = [j for m in SPECS for stage in ("final", "change") for j in jobs(stage, m) if j[3] != "tune"]
+    missing = [j[:4] for j in planned if j[2] not in runs.get(((j[0], j[1]), int(j[3][-4:])), {})]
+    if missing:
+        raise SystemExit(f"{len(missing)} planned runs are missing: {missing}")
+    return runs
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--unseal", action="store_true", required=True, help="the owner's decision only")
+    p.parse_args(argv)
+    sealed_version, data = load_demand().version, load_demand(unseal=True)
+    runs = collect(find_runs(sealed_version, "final") + find_runs(data.version, "change"))
+
+    def score(run):
+        return metrics.score_rows(predictions.read(ROOT / "data" / "predictions" / f"{run.info.run_id}.parquet"), data)
+
+    scored = {at: average([score(r) for r in seeds.values()]) for at, seeds in runs.items()}
+    sections, page = judge(scored, pd.concat([repair_rows(*w) for w in REPAIRED], ignore_index=True))
+
+    now = [(w, s, r) for (w, y), seeds in runs.items() if y == YEAR for s, r in sorted(seeds.items())]
+    dates = sorted(datetime.fromtimestamp(r.info.start_time / 1000, UTC) for *_, r in now)
+    commits = sorted({r.data.tags["git_commit"][:7] for *_, r in now})
+    text = [
+        "# Results: the real change of 1 November 2026\n",
+        "Written by `python -m adapt.real_change --unseal`. Don't edit by hand. The rules were committed before "
+        "November 2026 was opened: [decisions/06](decisions/06-judging-november-2026.md).\n",
+        f"Real data, `data_version` {data.version} with November 2026 opened. Runs of {dates[0]:%Y-%m-%d} to "
+        f"{dates[-1]:%Y-%m-%d} UTC on Windows 11, {gpu()}, from commits {', '.join(commits)}.\n",
+        "```\n# with CLOCKBREAK_STAGED_DIR set, after `final` for every model (see RESULTS_MODELS.md)\n"
+        "python -m baselines.run_models change --unseal --model <each model>\n"
+        """S='{"learning_rate":0.1,"chunk":100,"max_chunks":4}'\n"""
+        "for f in clock clock_sun; do  # 2016-2025: RESULTS_ADAPT.md\n"
+        "  python -m adapt.experiment repair --unseal --years 2026 --train-years 5 --feature-set $f "
+        """--model baselines.gbm:LightGBMForecaster --settings "$S"\ndone\n"""
+        "N='--train-years 5 --model model.forecaster:ScratchForecaster'\n"
+        "python -m adapt.experiment repair --real-only --years 2016-2025 $N\n"
+        "python -m adapt.experiment repair --unseal --years 2026 $N\n"
+        "python -m adapt.real_change --unseal\n```\n",
+        "All numbers are points of MAPE. A rise is the 28 days after 1 November against the 28 before. "
+        '"Beyond Ontario" takes off Ontario\'s rise. Ranges are 95%, from resampled weeks, and rough: 28 days is '
+        "four blocks.\n",
+        *sections,
+        "## MLflow runs\n",
+        table(["Model", "Inputs", "Seed", "Run"], [[*title(w), s, f"`{r.info.run_id}`"] for w, s, r in now]),
+    ]
+    (ROOT / "docs" / "RESULTS_2026.md").write_text("\n".join(text), encoding="utf-8", newline="\n")
     (ROOT / "web" / "src" / "real-change.json").write_text(json.dumps(page, indent=1) + "\n", "utf-8", newline="\n")
-    print(json.dumps({"verdicts": verdicts, "beyond": {r: v[YEAR] for r, v in main_values.items()}}, indent=1))
+    print(json.dumps({k: page[k] for k in ("verdicts", "ranges")} | {"2026": page["rises"][-1]}, indent=1))
 
 
 if __name__ == "__main__":

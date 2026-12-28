@@ -74,7 +74,7 @@ def repair_year(
     with _start(base, f"repair-{year}", first, last, change, data) as run:
         mlflow.set_tag("simulated", worlds[-1][-1] if len(worlds) > 1 else "no")
         mlflow.log_params({"model": base.name, "seed": base.seed, "change": change, **inputs,
-                           "scored_first": first, "scored_last": last})  # fmt: skip
+                           "train_start": train_start, "scored_first": first, "scored_last": last})  # fmt: skip
         fitted = False
         for world, demand, zones, old_rule, scenario in worlds:
             with simulate.clocks(zones) if zones else nullcontext():

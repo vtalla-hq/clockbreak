@@ -11,6 +11,7 @@ from clockbreak.config import HISTORY_HOURS, HORIZON
 from clockbreak.leakage import LeakError, check_forecaster
 from clockbreak.windows import build_windows
 from model import dataset as dataset_module
+from model import forecaster as forecaster_module
 from model.dataset import DemandDataset, fill_gaps
 from model.forecaster import ScratchForecaster, work_out_scale
 from model.network import RECEPTIVE_FIELD, WEEK, DemandNet
@@ -107,6 +108,31 @@ def test_seeds_repeat_and_differ(data, fitted, ahead):
     assert not np.allclose(fit(data, seed=1).predict(ahead), fitted.predict(ahead), rtol=1e-4)
 
 
+def test_the_seed_sets_the_starting_weights():
+    a, b, again = (ScratchForecaster(seed=seed, device="cpu", **SMALL)._new_net().enter.weight for seed in (0, 1, 0))
+    assert torch.equal(a, again) and not torch.equal(a, b)
+
+
+def test_the_learning_rate_falls_and_dropout_is_off_when_validating(data):
+    windows = build(data, "2025-06-01", "2025-06-08")
+    batches = DataLoader(DemandDataset(windows, work_out_scale(windows)), 8)
+    net, rates, dropping = DemandNet(len(windows.feature_names), hidden=8, dropout=0.5), [], []
+    net.register_forward_hook(lambda m, _i, _o: dropping.append((m.training, torch.is_grad_enabled())))
+    step = torch.optim.Adam.step
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(torch.optim.Adam, "step", lambda o, *a: (rates.append(o.param_groups[0]["lr"]), step(o, *a))[1])
+        train(net, batches, epochs=3, lr=1e-2, decay=0.5, valid=batches)
+    assert sorted(set(rates), reverse=True) == pytest.approx([1e-2, 5e-3, 2.5e-3])
+    n = len(batches)
+    assert dropping == ([(True, True)] * n + [(False, False)] * n) * 3
+
+
+def test_predicting_leaves_the_global_random_state_alone(fitted, ahead):
+    before = torch.random.get_rng_state()
+    fitted.predict(ahead)
+    assert torch.equal(before, torch.random.get_rng_state())
+
+
 def test_the_seed_sets_the_batch_order_even_from_the_same_weights(data):
     windows = build(data, "2025-06-01", "2025-06-08")
     batches = DataLoader(DemandDataset(windows, work_out_scale(windows)), 8, shuffle=True)
@@ -150,6 +176,17 @@ def test_other_runs_do_not_pick_up_the_checkpoint(data, tmp_path):
     for n, change in enumerate(runs, 1):
         fit(data, checkpoint_dir=tmp_path, **{"epochs": 1} | change)
         assert len(list(tmp_path.glob("*.pt"))) == n
+
+
+def test_a_checkpoint_from_other_code_or_a_damaged_one_is_not_used(data, tmp_path, monkeypatch):
+    fit(data, checkpoint_dir=tmp_path, epochs=1)
+    (path,) = tmp_path.glob("*.pt")
+    path.write_bytes(path.read_bytes()[:500])
+    with pytest.raises(RuntimeError, match="delete it"):
+        fit(data, checkpoint_dir=tmp_path, epochs=1)
+    monkeypatch.setattr(forecaster_module, "CODE", [b"changed"])
+    fit(data, checkpoint_dir=tmp_path, epochs=1)
+    assert len(list(tmp_path.glob("*.pt"))) == 2
 
 
 def test_the_best_epoch_is_kept(data):

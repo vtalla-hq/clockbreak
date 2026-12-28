@@ -18,6 +18,8 @@ from .network import DemandNet
 from .train import batch_loss
 from .train import train as run_training
 
+CODE = [Path(__file__).with_name(f"{name}.py").read_bytes() for name in ("dataset", "network", "train")]
+
 # Chosen on January to October 2026 by baselines.run_models; one choice for both feature sets.
 DEFAULTS = {"hidden": 64, "dropout": 0.1, "lr": 1e-3, "epochs": 20, "batch": 128}
 LAST_LR = 0.05  # the learning rate falls by the same factor every epoch, towards this share of where it began
@@ -67,8 +69,10 @@ class ScratchForecaster(Forecaster):
         log_fit(s, self.curve)
 
     def _fingerprint(self, *datasets) -> str:
-        """A checkpoint is only picked up by a run with the same data, settings, seed and feature set."""
-        h = hashlib.sha256(json.dumps([self.settings, self.seed, self.feature_set, self.scale]).encode())
+        """A checkpoint is only picked up by a run with the same data, settings, seed, feature set and code."""
+        h = hashlib.sha256(json.dumps([self.settings, LAST_LR, self.seed, self.feature_set, self.scale]).encode())
+        for source in CODE:
+            h.update(source)
         for d in datasets:
             for name, values in d.tensors.items():
                 h.update(f"{name}{tuple(values.shape)}".encode())
@@ -79,8 +83,9 @@ class ScratchForecaster(Forecaster):
         data = DemandDataset(windows.without_targets(), self.scale)
         device = next(self.net.parameters()).device
         self.net.eval()
+        batches = DataLoader(data, 512, generator=torch.Generator())  # its own, or it would move the global one
         with torch.no_grad():
-            out = [self.net(b["history"].to(device), b["future"].to(device)).cpu() for b in DataLoader(data, 512)]
+            out = [self.net(b["history"].to(device), b["future"].to(device)).cpu() for b in batches]
         mean, std = np.array([self.scale[r] for r in windows.rows["region"]]).T[:, :, None]
         return torch.cat(out).double().numpy() * std + mean
 

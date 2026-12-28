@@ -21,7 +21,8 @@ size of demand ("too early to tell"). No forecast error for November 2026 had be
   clock change only if its gain is above all ten.
 - Shifting the clock input changes nothing in an ordinary year, so it has no yardstick. It gets its own 95% range, from
   resampled weeks, and that is rough.
-- "Percent of lost accuracy recovered" is given only for a region where question 1 says "worse than any".
+- "Percent of lost accuracy recovered" is given only for a region where question 1 says "worse than any". It is the gain
+  divided by that region's main number. (Definition added later the same day, still before opening.)
 
 **Known weak points**
 - Settings were chosen on January to October 2026, which includes the 28 days before the change. That can make "before"

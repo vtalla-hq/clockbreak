@@ -63,7 +63,10 @@ def train(
     optimiser = torch.optim.Adam(net.parameters(), lr=lr)
     losses, scores, best = [], [], None
     if checkpoint and Path(checkpoint).exists():
-        saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        try:
+            saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        except Exception as e:
+            raise RuntimeError(f"{checkpoint} is damaged; delete it to train again from the start") from e
         if saved["epoch"] > epochs:
             raise ValueError(f"{checkpoint} already holds {saved['epoch']} epochs, more than {epochs}")
         net.load_state_dict(saved["net"])
@@ -81,7 +84,7 @@ def train(
             losses.append(mean_loss(net, loader, optimiser))
             if valid:
                 scores.append(mean_loss(net, valid))
-                if np.argmin(scores) == epoch:
+                if np.nanargmin(scores) == epoch:
                     best = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
             if checkpoint:
                 state = {

@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from adapt import real_change
 from adapt.experiment import OLD_RULE, repair_year
-from adapt.real_change import average, compare, gains, verdict
+from adapt.real_change import against_past, average, collect, compare, gains, judge, verdict
 from adapt.reference import TinyNet
 from clockbreak.data import load_demand
 from clockbreak.evaluate import get_period, november_change
@@ -66,3 +67,47 @@ def test_the_real_2026_change_has_one_version_and_its_old_clock_is_an_hour_off(s
     for region in OLD_RULE:
         assert not np.isclose(mean[region, "none"], mean[region, "shift_clock"])
     assert mean["ON_EX_NW", "none"] == pytest.approx(mean["ON_EX_NW", "shift_clock"])
+
+
+def test_the_report_averages_three_models_and_ranks_the_worst_first(monkeypatch):
+    monkeypatch.setattr(real_change, "PAST", (2023, 2024, 2025))
+    other = ("same-hour-last-week", "clock")
+    # Ontario rises by 1 everywhere. BC beyond Ontario in 2026: (1 + 2 + 6) / 3 = 3; Alberta: 0.
+    rises = {2023: (0, 0, 0), 2024: (2, 2, 2), 2025: (-1, -1, -1), 2026: (1, 2, 6)}
+    scored = {}
+    for year, by_model in rises.items():
+        for who, bc in zip([*real_change.MAIN, other], [*by_model, 50], strict=True):
+            ab = 0 if year == 2026 else bc
+            scored[who, year] = _scored(year, {"BC": 1 + bc, "AB": 1 + ab, "ON_EX_NW": 1})
+    rows = [(y, r, m, 3, g, g, g) for y, g in ((2023, 0.1), (2024, 0.2), (2025, 0.3), (2026, 1.5))
+            for r in ("BC", "AB", "ON_EX_NW") for m in ("retrain", "shift_clock")]  # fmt: skip
+    g = pd.DataFrame(rows, columns=["year", "region", "method", "days", "gain", "lo", "hi"])
+    sections, page = judge(scored, against_past(g).assign(model="lightgbm", feature_set="clock"))
+    text = "\n".join(sections)
+    assert page["rises"][-1] == {"year": 2026, "BC": 4, "AB": 1, "ON_EX_NW": 1, "beyond": {"BC": 3, "AB": 0}}
+    assert page["verdicts"]["BC"].startswith("worse") and page["verdicts"]["AB"].startswith("within")
+    assert "| BC | +3.00 | [+3.00, +3.00] | -1.00 to +2.00 | 1 of 4 | worse" in text
+    assert "| Alberta | +0.00 | [+0.00, +0.00] | -1.00 to +2.00 | 2 of 4 | within" in text
+    assert "| 18:00 | +3.00 | -1.00 to +2.00 | 1 of 4 | +0.00 | -1.00 to +2.00 | 2 of 4 |" in text
+    assert "| BC | retrain | **+1.50** (+0.10 to +0.30) |" in text
+    assert "| BC | retrain | 3 | 50% |" in text and "| Alberta | retrain | 3 |" not in text
+    helped = {(r["region"], r["method"]) for r in page["repairs"] if r["helped"]}
+    assert helped == {(r, "retrain") for r in ("BC", "AB", "ON_EX_NW")}
+
+
+def test_a_missing_seed_year_or_repair_stops_the_report(monkeypatch, tmp_path):
+    with pytest.raises(SystemExit, match="planned runs are missing"):
+        collect([])
+    monkeypatch.setattr(real_change, "OUT", tmp_path)
+    with pytest.raises(SystemExit, match="needs one file for each"):
+        real_change.repair_rows("lightgbm", "clock")
+    g = pd.DataFrame({"year": [2016, 2026], "region": "BC", "method": "retrain", "days": 3, "gain": 1.0})
+    with pytest.raises(SystemExit, match="missing in some year"):
+        against_past(g)
+
+
+def test_a_winter_scored_twice_is_refused():
+    row = {"year": 2025, "window_date": pd.Timestamp("2025-11-10"), "region": "BC", "world": "real", "method": "none"}
+    twice = pd.DataFrame([row | {"days": 0, "mape": 3.0}, row | {"days": 0, "mape": 4.0}])
+    with pytest.raises(ValueError, match="twice"):
+        gains(twice)
