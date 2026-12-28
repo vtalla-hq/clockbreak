@@ -51,3 +51,18 @@ def test_a_file_that_fails_the_check_is_not_left_behind(batch, tmp_path, monkeyp
     with pytest.raises(ParityError):
         to_onnx(Tiny(), *batch, tmp_path / "tiny.onnx")
     assert not (tmp_path / "tiny.onnx").exists()
+
+
+def test_a_trained_scratch_net_survives_the_export(data, tmp_path):
+    from clockbreak.windows import build_windows
+    from model.dataset import DemandDataset
+    from model.forecaster import ScratchForecaster
+
+    model = ScratchForecaster(device="cpu", hidden=16, epochs=2, batch=32)
+    model.fit(build_windows(data, "2025-05-01", "2025-06-10").complete(), None)
+    ahead = build_windows(data, "2025-10-30", "2025-11-05")
+    x = DemandDataset(ahead.without_targets(), model.scale).tensors
+    path = tmp_path / "scratch.onnx"
+    to_onnx(model.net, x["history"][:4], x["future"][:4], path)
+    assert check_parity(model.net, path, x["history"], x["future"]) < 1e-5
+    assert np.ptp(run_onnx(path, x["history"].numpy(), x["future"].numpy())) > 0.1

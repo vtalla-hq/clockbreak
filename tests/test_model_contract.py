@@ -1,4 +1,4 @@
-"""What the owner's from-scratch model must do. Delete a skip mark when that part is ready."""
+"""What the owner's from-scratch model must do."""
 
 import numpy as np
 import pytest
@@ -8,8 +8,6 @@ from torch.utils.data import DataLoader
 from clockbreak.config import HISTORY_HOURS, HORIZON
 from clockbreak.leakage import check_forecaster
 from clockbreak.windows import build_windows
-
-owner_builds = pytest.mark.skip(reason="OWNER BUILDS src/model: see docs/OWNER_TASK.md")
 
 
 @pytest.fixture
@@ -24,7 +22,6 @@ def parts(data):
     return dataset, lambda: DemandNet(len(windows.feature_names), hidden=32), len(windows.feature_names)
 
 
-@owner_builds
 def test_shapes(parts):
     dataset, make_net, f = parts
     batch = next(iter(DataLoader(dataset, batch_size=4)))
@@ -36,7 +33,6 @@ def test_shapes(parts):
     assert make_net()(batch["history"], batch["future"]).shape == (4, HORIZON)
 
 
-@owner_builds
 def test_can_overfit_one_batch(parts):
     """A network that cannot memorise eight days has a bug, whatever its real score."""
     from model.train import train
@@ -48,7 +44,6 @@ def test_can_overfit_one_batch(parts):
     assert losses[-1] < 0.05 * losses[0]
 
 
-@owner_builds
 def test_resume_equals_never_stopping(parts, tmp_path):
     from model.train import train
 
@@ -76,7 +71,6 @@ def test_resume_equals_never_stopping(parts, tmp_path):
         torch.testing.assert_close(a, b)
 
 
-@owner_builds
 def test_no_leakage_and_saved_model_matches(data, tmp_path):
     from model.forecaster import ScratchForecaster
 
