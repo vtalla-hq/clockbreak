@@ -94,12 +94,13 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("stage", choices=["grid", "final"])
     p.add_argument("--model", choices=list(SPECS), required=True)
+    p.add_argument("--period", choices=("tune", *NOVEMBERS), help="only this period")
     p.add_argument("--minutes", type=float, default=float("inf"), help="start no new run after this long")
     a = p.parse_args(argv)
     started = time.monotonic()
     data = load_demand()
     done = {key(r) for r in find_runs(data.version, a.stage)}
-    todo = [j for j in jobs(a.stage, a.model) if j not in done]
+    todo = [j for j in jobs(a.stage, a.model) if j not in done and a.period in (None, j[3])]
     print(f"{len(todo)} runs to do", flush=True)
     for name, feature_set, seed, period, settings in todo:
         if time.monotonic() - started > 60 * a.minutes:
