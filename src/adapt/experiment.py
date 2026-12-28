@@ -7,6 +7,8 @@ Repair, for each year: train one model as the harness would for nov-YYYY. Then l
 winter, the real one and one where BC and Alberta skipped the fall-back (SIMULATED). Repair with the first 3, 7, 14
 or 28 days after the change. Each repair forecasts from the first day it could have been in use, up to 22 December.
 The real winter shows what a repair gains when nothing broke, so that can be taken off.
+
+2026 is the real change, so it has one version only. It needs --unseal, which is the owner's decision only.
 """
 
 import argparse
@@ -29,6 +31,7 @@ from . import drift, repair, simulate
 from .jump import parse_years
 
 CHANGED = ("BC", "AB")
+OLD_RULE = {"BC": "America/Los_Angeles", "AB": "America/Denver"}  # neighbours that still fell back in 2026
 USABLE_AFTER = 4  # a repair with n days is in use from day n + 4: BC's day n is published as day n + 3 begins
 COMMON_START = max(repair.DAYS) + USABLE_AFTER  # from here every repair can be compared on the same days
 NEXT_DAYS = 14
@@ -41,7 +44,7 @@ def _daily(scored: pd.DataFrame, **labels) -> pd.DataFrame:
 
 
 def _start(model, name: str, first: date, last: date, change: date, data: Demand):
-    if last >= config.SEAL_DATE:
+    if last >= config.SEAL_DATE and not data.unsealed:
         raise evaluate.SealedError(f"{name} would use demand from {config.SEAL_DATE} on")
     return evaluate._start_run(model, evaluate.Period(name, first, None, first, last, change), data)
 
@@ -54,24 +57,26 @@ def repair_year(
     days=repair.DAYS,
     train_start: date = config.TRAIN_START,
     pred_dir: Path = evaluate.ROOT / "data" / "predictions",
+    real_only: bool = False,
 ):
-    """Daily MAPE per world, method, days of new data and region."""  # fmt: skip
+    """Daily MAPE per world, method, days of new data and region. `real_only` leaves the simulated version out."""
     period = evaluate.get_period(f"nov-{year}", data)
     change = period.change
     first, last = change + timedelta(days=1), date(year, *LAST_SCORED)
     base = make_model()
     inputs = {"feature_set": base.feature_set, "weather": base.weather}
     out, files = [], []
-    sim = simulate.skip_fall_back(data, change, CHANGED)
+    really_changed = change >= config.SEAL_DATE
+    worlds = [("real", data, {}, OLD_RULE if really_changed else None, "real")]
+    if not (real_only or really_changed):
+        sim = simulate.skip_fall_back(data, change, CHANGED)
+        worlds.append(("simulated", sim.data, sim.zones, sim.old_rule, sim.scenario))
     with _start(base, f"repair-{year}", first, last, change, data) as run:
-        mlflow.set_tag("simulated", sim.scenario)
+        mlflow.set_tag("simulated", worlds[-1][-1] if len(worlds) > 1 else "no")
         mlflow.log_params({"model": base.name, "seed": base.seed, "change": change, **inputs,
                            "scored_first": first, "scored_last": last})  # fmt: skip
         fitted = False
-        for world, demand, zones, old_rule, scenario in (
-            ("real", data, {}, None, "real"),
-            ("simulated", sim.data, sim.zones, sim.old_rule, sim.scenario),
-        ):
+        for world, demand, zones, old_rule, scenario in worlds:
             with simulate.clocks(zones) if zones else nullcontext():
                 target = build_windows(demand, first, last, **inputs)
                 past = build_windows(demand, train_start, change + timedelta(days=max(days)), **inputs).complete()
@@ -94,7 +99,7 @@ def repair_year(
                         except repair.NotApplicable:
                             break
                         w, start = target, change + timedelta(days=n + USABLE_AFTER if n else 1)
-                        if done.old_clock and old_rule:  # in the real winter the old rule is the real clock
+                        if done.old_clock and old_rule:  # in an ordinary real winter the old rule is the real clock
                             w = build_windows(demand, first, last, feature_tz=old_rule, **inputs)
                         w = w.subset(w.rows["window_date"] >= pd.Timestamp(start))
                         pred = predictions.predict(done.model, w, demand, run.info.run_id, scenario, method, n)
@@ -247,20 +252,29 @@ def main(argv=None):
     p.add_argument("--feature-set", choices=["clock", "clock_sun"], default="clock")
     p.add_argument("--years", type=parse_years, required=True)
     p.add_argument("--train-years", type=int, help="use at most this many years of training data; default all")
+    p.add_argument("--real-only", action="store_true", help="repair: leave out the simulated version of each winter")
+    p.add_argument("--unseal", action="store_true", help="read demand from 1 Nov 2026 on; the owner's decision only")
     a = p.parse_args(argv)
-    data = load_demand()  # never unsealed: past winters only
+    if a.unseal and (a.what != "repair" or a.years != [2026]):
+        p.error("--unseal is only for `repair --years 2026`")
+    data = load_demand(unseal=a.unseal)
 
     def make_model():
         return evaluate.load_model(a.model, feature_set=a.feature_set, **a.settings)
 
     name = f"{a.what}-{make_model().name}-{a.feature_set}"
+    if a.real_only or a.unseal:
+        name = f"real-{name}"  # read by adapt.real_change, not by adapt.report
     for year in a.years:
         path = OUT / name / f"{year}.csv"
         if path.exists():
             print(f"{path} exists, skipped", flush=True)
             continue
         start = max(config.TRAIN_START, date(year - a.train_years, 1, 1)) if a.train_years else config.TRAIN_START
-        daily = (repair_year if a.what == "repair" else drift_year)(make_model, data, year, train_start=start)
+        if a.what == "repair":
+            daily = repair_year(make_model, data, year, train_start=start, real_only=a.real_only)
+        else:
+            daily = drift_year(make_model, data, year, train_start=start)
         path.parent.mkdir(parents=True, exist_ok=True)
         daily.to_csv(path, index=False)
         print(f"{name} {year} done", flush=True)
