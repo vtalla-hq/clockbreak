@@ -107,7 +107,7 @@ window_date, issue_utc, data_cutoff_utc, target_start_utc, step, local_hour, y_p
 | `src/adapt/`, `tests/adapt/` | adapt |
 | `src/model/` | **the owner; workers don't write here** |
 | `src/transformer/`, `tests/transformer/` | transformer |
-| `src/export/`, `api/`, `tests/export/`, `tests/api/` | serving |
+| `src/clockbreak/export/`, `api/`, `tests/export/`, `tests/api/` | serving |
 | `web/` | web |
 | `infra/`, `.github/` | ops |
 

@@ -29,7 +29,7 @@ requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/clockbreak", "src/baselines", "src/adapt", "src/model", "src/transformer", "src/export"]
+packages = ["src/clockbreak", "src/baselines", "src/adapt", "src/model", "src/transformer"]
 
 [tool.uv]
 default-groups = ["cpu", "dev"]

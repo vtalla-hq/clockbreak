@@ -2,9 +2,10 @@
 
     python -m baselines.run_models grid  --model lightgbm        # settings, scored on January to October 2026
     python -m baselines.run_models final --model lightgbm        # chosen settings: tune period and past Novembers
+    python -m baselines.run_models change --unseal --model lightgbm     # the same settings on the real 2026 change
 
 Needs CLOCKBREAK_STAGED_DIR. Safe to stop and start again: finished runs are skipped, unfinished fits resume from
-data/checkpoints. It can't unseal anything.
+data/checkpoints. Only `change` reads demand from 1 November 2026 on, and --unseal is the owner's decision only.
 """
 
 import argparse
@@ -84,6 +85,8 @@ def jobs(stage: str, model: str):
     # Seed 0 of everything comes before seed 1 of anything, so a stopped session still leaves a full table.
     used = defaults(model)
     seeds = SEEDS if trained else (0,)
+    if stage == "change":
+        return [(model, fs, s, "nov-2026", used) for s, fs in product(seeds, sets)]
     every = product(seeds, ("tune", *NOVEMBERS), sets)
     # A Transformer fit takes minutes, so its extra seeds cover only the tune period and the two newest Novembers.
     few = ("tune", *NOVEMBERS[-2:])
@@ -92,13 +95,16 @@ def jobs(stage: str, model: str):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stage", choices=["grid", "final"])
+    p.add_argument("stage", choices=["grid", "final", "change"])
     p.add_argument("--model", choices=list(SPECS), required=True)
     p.add_argument("--period", choices=("tune", *NOVEMBERS), help="only this period")
     p.add_argument("--minutes", type=float, default=float("inf"), help="start no new run after this long")
+    p.add_argument("--unseal", action="store_true", help="read demand from 1 Nov 2026 on; the owner's decision only")
     a = p.parse_args(argv)
+    if a.unseal != (a.stage == "change"):
+        p.error("`change` needs --unseal, and nothing else may have it")
     started = time.monotonic()
-    data = load_demand()
+    data = load_demand(unseal=a.unseal)
     done = {key(r) for r in find_runs(data.version, a.stage)}
     todo = [j for j in jobs(a.stage, a.model) if j not in done and a.period in (None, j[3])]
     print(f"{len(todo)} runs to do", flush=True)
