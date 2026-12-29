@@ -237,7 +237,7 @@ def main():
         "because the shared windows don't offer them. That may hold those two rows back.\n"
         "- All models see 14 days of demand history at most. No weather is used.\n"
         "- History holds final figures, not the first versions a live forecast would get.\n"
-        "- November 2026 is left out of this page. It is judged by its own rules in [RESULTS_2026.md](RESULTS_2026.md).\n"
+        "- November 2026 is left out here. Its own rules and results are in [RESULTS_2026.md](RESULTS_2026.md).\n"
     )
     out.append("## MLflow runs\n")
     out.append("Seeds in order 0, 1, 2. Runs are stored locally and aren't in git.\n")

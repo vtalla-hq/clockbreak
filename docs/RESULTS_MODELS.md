@@ -182,7 +182,7 @@ Tune period, seed 0, mean MAPE over the three regions. The cheapest setting with
 - Its sun and clock inputs are missing for the hours between the last published demand and midnight, because the shared windows don't offer them. That may hold those two rows back.
 - All models see 14 days of demand history at most. No weather is used.
 - History holds final figures, not the first versions a live forecast would get.
-- November 2026 is left out of this page. It is judged by its own rules in [RESULTS_2026.md](RESULTS_2026.md).
+- November 2026 is left out here. Its own rules and results are in [RESULTS_2026.md](RESULTS_2026.md).
 
 ## MLflow runs
 
