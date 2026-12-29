@@ -6,20 +6,20 @@ Written by `python -m baselines.report`. Don't edit by hand.
 # without a GPU: uv sync --locked --group baselines
 uv sync --locked --no-group cpu --extra cuda --group baselines
 # then, with CLOCKBREAK_STAGED_DIR set, for each model:
-uv run --no-sync python -m baselines.run_models grid --model lightgbm      # and transformer
+uv run --no-sync python -m baselines.run_models grid --model lightgbm      # and transformer, scratch-net
 uv run --no-sync python -m baselines.run_models final --model lightgbm     # and every other model:
-# same-hour-yesterday, same-hour-last-week, transformer, chronos-3-mini, chronos-3-mini-history-only
+# same-hour-yesterday, same-hour-last-week, transformer, scratch-net, chronos-3-mini, chronos-3-mini-history-only
 uv run --no-sync python -m baselines.report
 ```
 
-Machine: Windows 11, AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD, NVIDIA GeForce RTX 3060. lightgbm 4.7.0, torch 2.16.0+cu135, chronos-forecasting 3.0.0. 
-Runs: 2026-12-26 to 2026-12-27 UTC, from commits 016237d, 0522c40, 10854f9, 1e575ca, 2314c7e, 56c074f, 9a7ddf3, a46257f, d78efb6, e705ccb, e763f1d, ec0bf55. Real data, `data_version` 5eb222bd8b34, weather `none`. Every run used sealed data: demand from 1 November 2026 on was dropped on loading.
+Machine: Windows 11, AMD64 Family 25 Model 33 Stepping 0, AuthenticAMD, NVIDIA GeForce RTX 3060. lightgbm 4.7.0, torch 2.16.0+cpu, chronos-forecasting 3.0.0. 
+Runs: 2026-12-26 to 2026-12-29 UTC, from commits 016237d, 0522c40, 0b8f1d0, 10854f9, 1e575ca, 2314c7e, 56c074f, 6ea4d99, 9a7ddf3, a3eadf7, a46257f, d78efb6, e459f0f, e605e1c, e705ccb, e763f1d, ea8ddde, ec0bf55. Real data, `data_version` 5eb222bd8b34, weather `none`. Every run used sealed data: demand from 1 November 2026 on was dropped on loading.
 
-MAPE is in percent and lower is better. LightGBM has 3 seeds everywhere; the Transformer has 3 on the tune period and the two newest Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. Square brackets are 95% block-bootstrap ranges (7-day blocks), which cover the choice of days, not of seeds. Regions have different data delays, so don't compare error levels between them.
+MAPE is in percent and lower is better. LightGBM and scratch-net (the temporal CNN in `src/model`) have 3 seeds everywhere; the Transformer has 3 on the tune period and the two newest Novembers and one elsewhere. Scores are means over seeds, with the lowest and highest seed in brackets. Square brackets are 95% block-bootstrap ranges (7-day blocks), which cover the choice of days, not of seeds. Regions have different data delays, so don't compare error levels between them.
 
 ## January to October 2026 (the tune period)
 
-Trained through 2025. LightGBM and Transformer settings were picked on these same days, so their scores here are flattering.
+Trained through 2025. LightGBM, Transformer and scratch-net settings were picked on these same days, so their scores here are flattering.
 
 | Model | Inputs | BC | Alberta | Ontario without NW |
 |---|---|---|---|---|
@@ -29,6 +29,8 @@ Trained through 2025. LightGBM and Transformer settings were picked on these sam
 | lightgbm | clock + sun + UTC | 3.33 (3.33 to 3.34) | 1.66 (1.65 to 1.66) | 5.28 (5.26 to 5.31) |
 | transformer | clock | 3.11 (3.08 to 3.14) | 1.52 (1.50 to 1.54) | 4.84 (4.79 to 4.87) |
 | transformer | clock + sun + UTC | 3.11 (3.10 to 3.12) | 1.51 (1.49 to 1.52) | 4.79 (4.75 to 4.82) |
+| scratch-net | clock | 3.22 (3.17 to 3.26) | 1.52 (1.50 to 1.52) | 4.71 (4.69 to 4.73) |
+| scratch-net | clock + sun + UTC | 3.19 (3.16 to 3.22) | 1.51 (1.49 to 1.52) | 4.73 (4.69 to 4.78) |
 | chronos-3-mini | clock | 3.84 | 1.68 | 5.08 |
 | chronos-3-mini | clock + sun + UTC | 3.84 | 1.69 | 5.08 |
 | chronos-3-mini-history-only | past demand only | 3.76 | 1.72 | 5.10 |
@@ -45,6 +47,10 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | transformer | clock | same-hour-last-week | -1.66 [-2.28, -1.11] | -1.64 [-1.92, -1.35] | -2.23 [-2.92, -1.61] |
 | transformer | clock + sun + UTC | same-hour-yesterday | -2.14 [-2.59, -1.70] | -0.84 [-0.93, -0.74] | -2.55 [-3.05, -2.05] |
 | transformer | clock + sun + UTC | same-hour-last-week | -1.66 [-2.30, -1.11] | -1.65 [-1.93, -1.37] | -2.28 [-3.00, -1.63] |
+| scratch-net | clock | same-hour-yesterday | -2.03 [-2.46, -1.61] | -0.83 [-0.93, -0.72] | -2.63 [-3.10, -2.18] |
+| scratch-net | clock | same-hour-last-week | -1.54 [-2.12, -1.03] | -1.64 [-1.92, -1.36] | -2.35 [-3.08, -1.67] |
+| scratch-net | clock + sun + UTC | same-hour-yesterday | -2.06 [-2.48, -1.64] | -0.83 [-0.94, -0.73] | -2.60 [-3.07, -2.16] |
+| scratch-net | clock + sun + UTC | same-hour-last-week | -1.57 [-2.14, -1.06] | -1.64 [-1.93, -1.37] | -2.33 [-3.07, -1.64] |
 | chronos-3-mini | clock | same-hour-yesterday | -1.41 [-1.87, -0.97] | -0.66 [-0.76, -0.56] | -2.25 [-2.66, -1.85] |
 | chronos-3-mini | clock | same-hour-last-week | -0.93 [-1.40, -0.52] | -1.47 [-1.78, -1.17] | -1.98 [-2.70, -1.40] |
 | chronos-3-mini | clock + sun + UTC | same-hour-yesterday | -1.41 [-1.87, -0.98] | -0.66 [-0.76, -0.55] | -2.26 [-2.65, -1.87] |
@@ -66,6 +72,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | lightgbm | clock + sun + UTC | 2.63 | 4.11 | 2.91 | 3.43 | 3.64 | 4.01 | 4.30 | 3.20 | 2.66 | 3.48 | 3.44 |
 | transformer | clock | 2.61 | 4.06 | 3.06 | 3.45 | 3.58 | 3.96 | 4.26 | 3.26 | 2.60 | 3.36 | 3.42 |
 | transformer | clock + sun + UTC | 2.54 | 3.87 | 2.99 | 3.49 | 3.40 | 3.96 | 4.23 | 3.15 | 2.55 | 3.42 | 3.36 |
+| scratch-net | clock | 2.54 | 3.86 | 2.89 | 3.36 | 3.56 | 3.89 | 4.15 | 3.04 | 2.62 | 3.31 | 3.32 |
+| scratch-net | clock + sun + UTC | 2.54 | 3.78 | 2.95 | 3.39 | 3.55 | 3.87 | 4.08 | 2.98 | 2.61 | 3.31 | 3.31 |
 | chronos-3-mini | clock | 3.10 | 4.36 | 3.42 | 3.74 | 3.91 | 4.49 | 4.79 | 3.81 | 2.90 | 4.09 | 3.86 |
 | chronos-3-mini | clock + sun + UTC | 3.10 | 4.37 | 3.35 | 3.74 | 3.94 | 4.46 | 4.74 | 3.81 | 2.92 | 4.09 | 3.85 |
 | chronos-3-mini-history-only | past demand only | 3.16 | 4.33 | 3.25 | 3.82 | 4.16 | 4.53 | 5.11 | 4.04 | 3.00 | 4.04 | 3.94 |
@@ -80,6 +88,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | lightgbm | clock + sun + UTC | 1.03 | 1.59 | 1.26 | 1.38 | 1.52 | 1.34 | 1.40 | 1.19 | 1.15 | 1.18 | 1.31 |
 | transformer | clock | 1.22 | 1.54 | 1.30 | 1.32 | 1.39 | 1.32 | 1.27 | 1.24 | 1.07 | 1.19 | 1.29 |
 | transformer | clock + sun + UTC | 1.15 | 1.45 | 1.31 | 1.23 | 1.40 | 1.27 | 1.29 | 1.20 | 1.07 | 1.21 | 1.26 |
+| scratch-net | clock | 1.13 | 1.36 | 1.17 | 1.22 | 1.41 | 1.36 | 1.31 | 1.29 | 1.08 | 1.12 | 1.25 |
+| scratch-net | clock + sun + UTC | 1.09 | 1.38 | 1.16 | 1.22 | 1.40 | 1.35 | 1.29 | 1.27 | 1.05 | 1.10 | 1.23 |
 | chronos-3-mini | clock | 1.39 | 1.54 | 1.14 | 1.57 | 1.45 | 1.34 | 1.40 | 1.29 | 1.26 | 1.35 | 1.37 |
 | chronos-3-mini | clock + sun + UTC | 1.40 | 1.55 | 1.15 | 1.58 | 1.47 | 1.35 | 1.41 | 1.30 | 1.28 | 1.36 | 1.39 |
 | chronos-3-mini-history-only | past demand only | 1.42 | 1.53 | 1.19 | 1.56 | 1.47 | 1.40 | 1.42 | 1.36 | 1.29 | 1.38 | 1.40 |
@@ -94,6 +104,8 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 | lightgbm | clock + sun + UTC | 2.94 | 3.29 | 3.42 | 3.43 | 4.16 | 3.30 | 3.50 | 3.42 | 3.01 | 3.60 | 3.41 |
 | transformer | clock | 3.01 | 3.26 | 3.34 | 3.13 | 4.00 | 3.10 | 3.57 | 3.35 | 2.92 | 3.20 | 3.29 |
 | transformer | clock + sun + UTC | 2.84 | 3.23 | 3.18 | 3.26 | 4.03 | 3.05 | 3.56 | 3.29 | 2.87 | 3.22 | 3.25 |
+| scratch-net | clock | 2.98 | 3.31 | 3.23 | 3.44 | 4.03 | 3.21 | 3.66 | 3.29 | 2.85 | 3.16 | 3.31 |
+| scratch-net | clock + sun + UTC | 2.96 | 3.35 | 3.23 | 3.40 | 4.06 | 3.18 | 3.65 | 3.29 | 2.81 | 3.17 | 3.31 |
 | chronos-3-mini | clock | 3.40 | 3.68 | 3.64 | 3.49 | 4.57 | 3.86 | 4.08 | 4.03 | 3.41 | 4.16 | 3.83 |
 | chronos-3-mini | clock + sun + UTC | 3.40 | 3.65 | 3.68 | 3.49 | 4.60 | 3.87 | 4.13 | 4.01 | 3.41 | 4.12 | 3.84 |
 | chronos-3-mini-history-only | past demand only | 3.57 | 3.55 | 3.91 | 3.47 | 4.61 | 3.78 | 4.09 | 3.90 | 3.32 | 3.98 | 3.82 |
@@ -102,7 +114,7 @@ Difference from each simple baseline, in MAPE points. Below zero: the model has 
 
 Every region and period where a model's mean error was at or above that of either simple baseline.
 
-0 of 462 comparisons.
+0 of 594 comparisons.
 
 ## Clock only against clock + sun + UTC
 
@@ -116,6 +128,9 @@ Error with sun and UTC minus error with the clock only, in MAPE points. Below ze
 | transformer | BC | -0.00 [-0.04, +0.04] | 0.06 | -0.06 (-0.19 to +0.06) | 7 of 10 |
 | transformer | Alberta | -0.01 [-0.04, +0.01] | 0.03 | -0.03 (-0.09 to +0.03) | 5 of 10 |
 | transformer | Ontario without NW | -0.05 [-0.15, +0.04] | 0.08 | -0.04 (-0.17 to +0.13) | 7 of 10 |
+| scratch-net | BC | -0.03 [-0.07, +0.01] | 0.09 | -0.02 (-0.07 to +0.06) | 7 of 10 |
+| scratch-net | Alberta | -0.00 [-0.02, +0.01] | 0.03 | -0.01 (-0.04 to +0.02) | 9 of 10 |
+| scratch-net | Ontario without NW | +0.02 [-0.02, +0.06] | 0.09 | -0.01 (-0.04 to +0.04) | 6 of 10 |
 | chronos-3-mini | BC | +0.00 [-0.03, +0.03] | no training | -0.01 (-0.07 to +0.03) | 6 of 10 |
 | chronos-3-mini | Alberta | +0.01 [-0.00, +0.02] | no training | +0.01 (+0.00 to +0.02) | 0 of 10 |
 | chronos-3-mini | Ontario without NW | -0.00 [-0.03, +0.03] | no training | +0.01 (-0.04 to +0.05) | 4 of 10 |
@@ -132,13 +147,15 @@ Error with sun and UTC minus error with the clock only, in MAPE points. Below ze
 | lightgbm | clock + sun + UTC | -2.34 / -0.18 / +1.44 | -1.35 / -0.23 / +0.83 |
 | transformer | clock | -1.72 / -0.13 / +1.47 | -0.81 / -0.12 / +0.87 |
 | transformer | clock + sun + UTC | -1.79 / -0.12 / +1.48 | -0.98 / -0.15 / +0.73 |
+| scratch-net | clock | -2.21 / -0.24 / +1.32 | -1.13 / -0.22 / +0.58 |
+| scratch-net | clock + sun + UTC | -2.11 / -0.24 / +1.18 | -1.13 / -0.20 / +0.70 |
 | chronos-3-mini | clock | -2.27 / +0.49 / +2.41 | -0.98 / +0.27 / +1.15 |
 | chronos-3-mini | clock + sun + UTC | -2.30 / +0.47 / +2.36 | -0.91 / +0.27 / +1.06 |
 | chronos-3-mini-history-only | past demand only | -2.50 / +0.22 / +2.10 | -1.03 / +0.17 / +0.98 |
 
 ## How settings were chosen
 
-Tune period, seed 0, mean MAPE over the three regions. The cheapest setting within 0.01 points of the best mean is used everywhere, for both input sets; that tolerance was set after seeing LightGBM's rows, which barely differ. The first grid runs started before their code was committed. The Transformer's grid ran on PyTorch's slower attention code; later fits use the faster one, which rounds differently. Its seed 0 scores on the tune period reuse the grid's fit.
+Tune period, seed 0, mean MAPE over the three regions. The cheapest setting within 0.01 points of the best mean is used everywhere, for both input sets; that tolerance was set after seeing LightGBM's rows, which barely differ. The first grid runs started before their code was committed. The Transformer's grid ran on PyTorch's slower attention code; later fits use the faster one, which rounds differently. Its seed 0 scores on the tune period reuse the grid's fit. scratch-net's grid was committed before any of its runs. Its layers and loss were picked before that, by training through 2024 and comparing errors on all of 2025, so its November 2025 score isn't fully blind either.
 
 | Model | Settings | clock | clock + sun + UTC | Mean | Used |
 |---|---|---|---|---|---|
@@ -147,6 +164,12 @@ Tune period, seed 0, mean MAPE over the three regions. The cheapest setting with
 | lightgbm | `{"chunk": 200, "learning_rate": 0.05, "max_chunks": 15, "min_data_in_leaf": 100, "num_leaves": 63}` | 3.429 | 3.424 | 3.426 |  |
 | lightgbm | `{"chunk": 200, "learning_rate": 0.05, "max_chunks": 15, "min_data_in_leaf": 100, "num_leaves": 127}` | 3.431 | 3.423 | 3.427 |  |
 | lightgbm | `{"chunk": 200, "learning_rate": 0.05, "max_chunks": 15, "min_data_in_leaf": 400, "num_leaves": 63}` | 3.434 | 3.424 | 3.429 |  |
+| scratch-net | `{"batch": 128, "dropout": 0.1, "epochs": 20, "hidden": 64, "lr": 0.001}` | 3.142 | 3.125 | 3.134 | yes |
+| scratch-net | `{"batch": 128, "dropout": 0.0, "epochs": 10, "hidden": 64, "lr": 0.001}` | 3.200 | 3.122 | 3.161 |  |
+| scratch-net | `{"batch": 128, "dropout": 0.1, "epochs": 10, "hidden": 128, "lr": 0.001}` | 3.179 | 3.163 | 3.171 |  |
+| scratch-net | `{"batch": 128, "dropout": 0.1, "epochs": 10, "hidden": 64, "lr": 0.003}` | 3.179 | 3.172 | 3.176 |  |
+| scratch-net | `{"batch": 128, "dropout": 0.1, "epochs": 10, "hidden": 64, "lr": 0.001}` | 3.213 | 3.174 | 3.193 |  |
+| scratch-net | `{"batch": 128, "dropout": 0.1, "epochs": 10, "hidden": 32, "lr": 0.001}` | 3.262 | 3.236 | 3.249 |  |
 | transformer | `{"batch": 128, "dropout": 0.1, "epochs": 24, "layers": 3, "lr": 0.001, "width": 96}` | 3.148 | 3.126 | 3.137 | yes |
 | transformer | `{"batch": 128, "dropout": 0.1, "epochs": 12, "layers": 3, "lr": 0.001, "width": 96}` | 3.226 | 3.152 | 3.189 |  |
 | transformer | `{"batch": 128, "dropout": 0.0, "epochs": 12, "layers": 3, "lr": 0.001, "width": 96}` | 3.220 | 3.188 | 3.204 |  |
@@ -159,7 +182,7 @@ Tune period, seed 0, mean MAPE over the three regions. The cheapest setting with
 - Its sun and clock inputs are missing for the hours between the last published demand and midnight, because the shared windows don't offer them. That may hold those two rows back.
 - All models see 14 days of demand history at most. No weather is used.
 - History holds final figures, not the first versions a live forecast would get.
-- No November 2026 score has been computed.
+- November 2026 is left out of this page. It is judged by its own rules in [RESULTS_2026.md](RESULTS_2026.md).
 
 ## MLflow runs
 
@@ -233,6 +256,28 @@ Seeds in order 0, 1, 2. Runs are stored locally and aren't in git.
 | transformer | clock + sun + UTC | nov-2023 | de2043143a274af882ccf78641e36247 |
 | transformer | clock + sun + UTC | nov-2024 | a40d1d180bc44f84b2e0e73cab608af6 c5ea9f0502a34db593ba5da9b1ff33e8 a8eca47da58c4da697e4d8b4f06f9e8a |
 | transformer | clock + sun + UTC | nov-2025 | ec03dcc8a0564c0e9bd4db901be9b2c0 29f2fd8fbd3d49298bffb447f6d32b2d 95e3934ea1a04aaa9f5f9015e0aa133c |
+| scratch-net | clock | tune | 8f54091b6cc44bdb82c596cb6f87f9bb 544e98fe8bc74216a5ce6c09e7ed2622 e5c57a22908046359e1a99daf8f574ae |
+| scratch-net | clock | nov-2016 | 7b940691e57c4d6ab4927edd4a969d9c f445f3173cbf42feb930fcb212f728d5 487791b1b28849e6bcc5be2808920a42 |
+| scratch-net | clock | nov-2017 | 77768b8c69b54a518c2b172b2e1d4847 74302309d8ec4c298b3d36f893e8db98 a85d8d618a1c46cfae66cb2a01ba4c74 |
+| scratch-net | clock | nov-2018 | a6965ffd25a54a6098734785baaeb967 d8893d23886a420685205ea7b963c1af 5072e1daeea74a8b8ba1eb5414d27fc3 |
+| scratch-net | clock | nov-2019 | 99686f5afa254b0eb32d80187dad7bf1 7fb16b1835cb47c889e9474c40ca5d8c 9f9762c27b124557b3d10681d42c8875 |
+| scratch-net | clock | nov-2020 | fb54f0cef14945bcab891dc5c98a843b d74fb05e320a44469c335262b728a68b ee979cc42a59423baea93107e05f4263 |
+| scratch-net | clock | nov-2021 | 8d2e7de43dc342838013a3f970a35633 15b191443d6f489c8efe8d989b13a193 bc91faa1e276448caa21cb71fdde9a17 |
+| scratch-net | clock | nov-2022 | 90b42ad43411476c9c0c91b5ac5521f9 af8bae782b1e486d83ef1cb6bfe0e990 57d303264e7e44a985b22444be7421c2 |
+| scratch-net | clock | nov-2023 | a3fa019665744c2898c6c463e4e9efb2 1b5f5e297f974ad9b77a1fccf0ad8540 0905c98b160c44cc8c7997672c56b8c8 |
+| scratch-net | clock | nov-2024 | 837789e88e2d48d28e6dee1fa7351572 fe2a0e9f1b1044f898e6709e820b3011 dfa27bc7784f4582981fbb3ac47d94d7 |
+| scratch-net | clock | nov-2025 | a4bb1508d94540bf998394aa7618f63d b8914e0093614181be60e9beacfefc79 0cd51762271c49e4a0fa57f442d05800 |
+| scratch-net | clock + sun + UTC | tune | ea18d610ceb94319a7e8ae58f94acdcd 656c13583a2b485696a60281a97eaa6b b689e324c40040cfa92776f703c3aebe |
+| scratch-net | clock + sun + UTC | nov-2016 | bc7bacaca9324a57a7c05189830726f9 5e4129f8d6684cc9a6b98252624ffc33 86d66e5b9192490e8a3ea431002919d0 |
+| scratch-net | clock + sun + UTC | nov-2017 | 951b37c9d308476b9364360bf1cab208 c97d3307930d4d99ab517e781555e59a 47b9f924b2a24c8ba9702bcff240d858 |
+| scratch-net | clock + sun + UTC | nov-2018 | 65cea1dd18ad4187879c8f4a26c669ae 8746da955291444a91fdd557f1d6940c ca8c801960814382994309dbeb885d16 |
+| scratch-net | clock + sun + UTC | nov-2019 | f588a7f8a99644c58e49661ba84eb940 90c44d6ed3a8430880635208d64cc455 6f93c3b750a34d0c844bec26e8946fe1 |
+| scratch-net | clock + sun + UTC | nov-2020 | fe7cc6445cd84e9fba49a320a83c5e28 a9632a9ac57f494abbc145c12a085985 0cade00724db42a1b04ad28428a3188a |
+| scratch-net | clock + sun + UTC | nov-2021 | 1b2535f816624a869e8cc2a344f45285 742be32a310d412a8bebb56f271120aa 0990449ed6f644fb9f999de8aaf3bcbd |
+| scratch-net | clock + sun + UTC | nov-2022 | 9e9e76587d084f798e782a8e50f9499d d00c8d42510142b6ac099b309ad00f93 98687ab0445b439cadc74da9a025caac |
+| scratch-net | clock + sun + UTC | nov-2023 | 73c95657b045483e90e73fce5b9a12e0 faeed69abebb4fcead1078f34c01cd1e 432b1d1b043045659cdec95c7f244ff9 |
+| scratch-net | clock + sun + UTC | nov-2024 | 0bbbd83c161c41d7bbfc02c8dbcc42cd 525039d66179400a8a1e71e10dda5a5d 7f4a8cf6ba444de988039de8d26bf924 |
+| scratch-net | clock + sun + UTC | nov-2025 | f8e8dbda50ca47a6adefaf5ee4ccef38 c93b7ba22ea34be9b2fd83962462c50a 9194fd08babb42c7b915f90ac2c2a2c5 |
 | chronos-3-mini | clock | tune | 98139a2092324e1bb71f1b8b3cd9e03b |
 | chronos-3-mini | clock | nov-2016 | 55699e5062544f5d97fac4af3281b533 |
 | chronos-3-mini | clock | nov-2017 | 4f2bcfb217f44567801fa78efb1b3f12 |
