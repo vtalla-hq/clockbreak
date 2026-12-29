@@ -10,6 +10,7 @@ data/checkpoints. Only `change` reads demand from 1 November 2026 on, and --unse
 
 import argparse
 import json
+import os
 import time
 from importlib import import_module
 from itertools import product
@@ -54,7 +55,8 @@ REGION_NAMES = ("BC", "AB", "ON_EX_NW")
 
 def find_runs(data_version: str, purpose: str | None = None):
     """Finished runs of this module on this data, newest first."""
-    mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
+    if "MLFLOW_TRACKING_URI" not in os.environ:
+        mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
     if mlflow.get_experiment_by_name("clockbreak") is None:
         return []
     query = f"attributes.status = 'FINISHED' and tags.data_version = '{data_version}'"

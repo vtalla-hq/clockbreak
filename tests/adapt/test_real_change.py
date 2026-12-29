@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import mlflow
 import numpy as np
 import pandas as pd
 import pytest
@@ -87,10 +88,11 @@ def test_the_report_averages_three_models_and_ranks_the_worst_first(monkeypatch)
     assert page["rises"][-1] == {"year": 2026, "BC": 4, "AB": 1, "ON_EX_NW": 1, "beyond": {"BC": 3, "AB": 0}}
     assert page["verdicts"]["BC"].startswith("worse") and page["verdicts"]["AB"].startswith("within")
     assert "| BC | +3.00 | [+3.00, +3.00] | -1.00 to +2.00 | 1 of 4 | worse" in text
-    assert "| Alberta | +0.00 | [+0.00, +0.00] | -1.00 to +2.00 | 2 of 4 | within" in text
-    assert "| 18:00 | +3.00 | -1.00 to +2.00 | 1 of 4 | +0.00 | -1.00 to +2.00 | 2 of 4 |" in text
+    assert "| Alberta | +0.00 | [+0.00, +0.00] | -1.00 to +2.00 | 2 of 4 (tied) | within" in text
+    assert "| 18:00 | +3.00 | -1.00 to +2.00 | 1 of 4 | +0.00 | -1.00 to +2.00 | 2 of 4 (tied) |" in text
     assert "| BC | retrain | **+1.50** (+0.10 to +0.30) |" in text
     assert "| BC | retrain | 3 | 50% |" in text and "| Alberta | retrain | 3 |" not in text
+    assert "does not mean nothing broke" in text and "1 time in 4" in text
     helped = {(r["region"], r["method"]) for r in page["repairs"] if r["helped"]}
     assert helped == {(r, "retrain") for r in ("BC", "AB", "ON_EX_NW")}
 
@@ -111,3 +113,21 @@ def test_a_winter_scored_twice_is_refused():
     twice = pd.DataFrame([row | {"days": 0, "mape": 3.0}, row | {"days": 0, "mape": 4.0}])
     with pytest.raises(ValueError, match="twice"):
         gains(twice)
+
+
+@pytest.mark.parametrize("change", [{"settings": "b"}, {"seed": 1}, {"train_start": "2007-01-01"}])
+def test_winters_run_differently_are_not_compared(private_mlflow, change):
+    mlflow.set_tracking_uri(None)
+    mlflow.set_experiment("winters")
+
+    def run(**params):
+        with mlflow.start_run() as r:
+            mlflow.log_params(params)
+        return r.info.run_id
+
+    same = {"settings": "a", "seed": 0}
+    old, new = run(**same), run(**same, train_start="2021-01-01")
+    real_change.one_setting("x", pd.DataFrame({"year": [2025, 2026], "run_id": [old, new]}))
+    other = run(**{**same, "train_start": "2021-01-01"} | change)
+    with pytest.raises(SystemExit, match="differ"):
+        real_change.one_setting("x", pd.DataFrame({"year": [2025, 2026], "run_id": [old, other]}))

@@ -66,7 +66,7 @@ def gains(daily: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("a winter was scored twice; delete one of the files")
     change = pd.to_datetime(daily["year"].map({y: november_change(y) for y in daily["year"].unique()}))
     daily = daily.assign(age=(pd.to_datetime(daily["window_date"]) - change).dt.days)
-    untouched = daily[daily["method"] == "none"].set_index(["year", "region", "age"])["mape"]
+    untouched = daily[daily["method"] == "none"].set_index(["year", "region", "age"])["mape"].sort_index()
     out = []
     for n in sorted(set(daily["days"]) - {0}):
         ages = pd.RangeIndex(n + USABLE_AFTER, n + USABLE_AFTER + NEXT_DAYS)
@@ -83,10 +83,13 @@ def gains(daily: pd.DataFrame) -> pd.DataFrame:
 
 
 def one_setting(name: str, daily: pd.DataFrame) -> None:
-    """Winters repaired with different model settings can't be compared."""
-    used = {mlflow.get_run(i).data.params["settings"] for i in daily["run_id"].unique()}
-    if len(used) != 1:
-        raise SystemExit(f"{name}: the winters were run with different settings: {sorted(used)}")
+    """Winters repaired with different settings, seeds or years of training can't be compared."""
+    runs = {y: mlflow.get_run(i).data.params for y, i in daily.groupby("year")["run_id"].first().items()}
+    used = {(p["settings"], p["seed"]) for p in runs.values()}
+    # The first winters were run before the start of training was logged; docs/RESULTS_ADAPT.md says five years.
+    spans = {y - int(p["train_start"][:4]) if "train_start" in p else 5 for y, p in runs.items()}
+    if len(used) != 1 or len(spans) != 1:
+        raise SystemExit(f"{name}: the winters differ in settings, seed or training years: {used}, {spans}")
 
 
 def repair_rows(model: str, feature_set: str) -> pd.DataFrame:
@@ -132,7 +135,11 @@ def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
     def against(values):
         old = [values[y] for y in PAST]
         rank = 1 + sum(v > values[YEAR] for v in old)
-        return [signed(values[YEAR]), f"{signed(min(old))} to {signed(max(old))}", f"{rank} of {len(years)}"]
+        return [
+            signed(values[YEAR]),
+            f"{signed(min(old))} to {signed(max(old))}",
+            f"{rank} of {len(years)}" + (" (tied)" if values[YEAR] in old else ""),
+        ]
 
     def alone(w, region):
         rise = {y: t["after"] - t["before"] for y, t in each[w].items()}
@@ -147,6 +154,10 @@ def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
         table(["Region", "Rise beyond Ontario, 2026", "Range", "Ten ordinary Novembers", "Rank, 1 = worst", "Verdict"],
               [[LABEL[r], against(v)[0], "[{:+.2f}, {:+.2f}]".format(*ranges[r]), *against(v)[1:], verdicts[r]]
                for r, v in main_values.items()]),
+        "\"Within ordinary Novembers\" does not mean nothing broke: real damage smaller than the usual swing between "
+        "years would look the same. \"Worse than in any\" is not proof either: with ten years to compare, chance alone "
+        f"puts a region on top 1 time in {len(years)}. Model settings were chosen on January to October 2026, which "
+        "includes the 28 days before the change, so 2026's rise may look slightly too big.\n",
         "Every year. The first three columns are plain rises, before taking off Ontario's.\n",
         table(["Year", *(LABEL[r] for r in regions), *(f"{LABEL[r]} beyond Ontario" for r in CHANGED)],
               [[y, *(signed(whole[y].loc[(r, ALL_HOURS), "jump"]) for r in regions),
@@ -196,7 +207,8 @@ def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
         out += [
             "A repair's gain as a share of the region's main number in part 1. Rough: the days and models differ.\n",
             table(["Model", "Inputs", "Region", "Repair", "Days of new data", "Share"],
-                  [[*title((c.model, c.feature_set)), LABEL[c.region], LABELS[c.method], c.days,
+                  [[*title((c.model, c.feature_set)), LABEL[c.region], LABELS[c.method],
+                    f"none, on the days used for {c.days}" if c.method == "shift_clock" else c.days,
                     f"{100 * c.gain / main_values[c.region][YEAR]:.0f}%"] for c in lost.itertuples()]),
         ]  # fmt: skip
     else:
