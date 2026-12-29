@@ -105,7 +105,7 @@ window_date, issue_utc, data_cutoff_utc, target_start_utc, step, local_hour, y_p
 | `src/clockbreak/`, `src/baselines/naive.py`, `docs/CONTRACT.md`, `pyproject.toml`, `uv.lock`, `tests/*.py` now present | lead |
 | `src/baselines/` (rest), `tests/baselines/` | baselines |
 | `src/adapt/`, `tests/adapt/` | adapt |
-| `src/model/` | **the owner; workers don't write here** |
+| `src/model/`, `tests/model/` | model |
 | `src/transformer/`, `tests/transformer/` | transformer |
 | `src/clockbreak/export/`, `api/`, `tests/export/`, `tests/api/` | serving |
 | `web/` | web |

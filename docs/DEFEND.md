@@ -1,7 +1,7 @@
 # Defend it: 20 questions about this code
 
 Practise aloud, with the file open at the line given. Line numbers were checked when this page was written; if the code
-moved, search for the function name. **You write** marks code that isn't there yet: answer it from your own version.
+moved, search for the function name.
 
 ## The idea
 
@@ -67,14 +67,16 @@ trained by someone else. If all of them behave the same way, the result isn't ab
 Possibly, for older years. Its card gives a cutoff of January 2025, so only November 2025 and later are certainly new to it.
 `src/baselines/pretrained.py:3`
 
-**13. Walk me through your network and training loop.** *You write.*
-Say why you picked an LSTM or a temporal CNN, what each layer's shape is, and what happens in one training step.
-`docs/OWNER_TASK.md:36`, `docs/OWNER_TASK.md:47`
+**13. Walk me through your network and training loop.**
+It's a temporal CNN. Eight convolution layers with growing gaps read all 14 days at once, faster than an LSTM stepping through
+them. Their last state is joined with each future hour's features, and a small network gives one forecast per hour. Training is forward, loss,
+backward, step; the weights from the best epoch on held-out days are kept.
+`src/model/network.py:16`, `src/model/train.py:24`
 
-**14. Your training stops halfway. What do you save?** *You write.*
-The network, the optimiser, the losses and the epoch. Without the optimiser's running averages the resumed run differs from an
-unbroken one, and a test compares the two.
-`docs/OWNER_TASK.md:54`
+**14. Your training stops halfway. What do you save?**
+The network, the optimiser, the losses, the best weights so far and the epoch. Without the optimiser's running averages the resumed
+run differs from an unbroken one, and a test compares the two. The file is swapped in whole, so a stop while writing can't damage it.
+`src/model/train.py:42`, `tests/model/test_scratch.py`
 
 ## Repairs and the alarm
 
@@ -106,7 +108,7 @@ and never runs a model on request, so I would add a cache in front before anythi
 `infra/loadtest/RESULTS.md:13`, `api/app.py:63`
 
 **20. Did AI write this, and what would you do differently?**
-Say it plainly: AI tools wrote the harness, the other models and the tests; I wrote the PyTorch network and its training loop
-and can explain them. Say so only if it's true on the day you're asked. Differently: I would add archived weather forecasts. Temperature
-drives demand, and leaving it out makes every model worse than a real one.
-`docs/CONTRACT.md:62`
+Say it plainly: yes. Claude Code agents wrote most of it, including the PyTorch model. I chose the question, directed the work and can
+explain it. Differently: I would add archived weather forecasts. Temperature drives demand, and leaving it out makes every model worse
+than a real one.
+`README.md`, `docs/CONTRACT.md:62`

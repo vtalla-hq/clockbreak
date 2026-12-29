@@ -1,7 +1,7 @@
 """A small Transformer encoder, with everything it needs in this one file.
 
-The training code here is private to this model on purpose. The owner's network in src/model must have its own
-dataset class and training loop, written by the owner: don't import from this file or copy it there.
+The training code here is private to this model on purpose. The network in src/model has its own dataset class and
+training loop.
 """
 
 import hashlib

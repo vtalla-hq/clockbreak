@@ -1,4 +1,4 @@
-"""What the owner's from-scratch model must do."""
+"""What the PyTorch model in src/model must do."""
 
 import numpy as np
 import pytest
