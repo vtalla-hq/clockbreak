@@ -5,8 +5,8 @@ For whoever continues this work. Trust only what you re-run. Rules: `~/portfolio
 | Step | State |
 |---|---|
 | D1a: code in `src/model/`, tests, settings grid on January to October 2026, settings and seeds committed | Done. Settings fixed in a3eadf7: 20 epochs, seeds 0, 1, 2 |
-| D1b: review by a new Opus agent, second look by Neon | Opus: no leaks, resume holds, eight findings, all fixed (docs ones still open). Neon re-check running |
-| D1c: three seeds on ten past Novembers, report regenerated | Running: `baselines.run_models final --model scratch-net`, log in `data/final-scratch.log`. Then `python -m baselines.report` |
+| D1b: review by a new Opus agent, second look by Neon | Opus: no leaks, resume holds, eight findings, all fixed (docs ones still open). Neon re-check running (restarted 29 December) |
+| D1c: three seeds on ten past Novembers, report regenerated | Resumed 29 December, 20 of 60 left: `baselines.run_models final --model scratch-net`, log in `data/final-scratch.log`. Then `python -m baselines.report` |
 | D2: rules in `docs/decisions/06`, code in `src/adapt/real_change.py` | Ready. Order: scratch-net repairs on 2016-2025 (`--real-only`), then `run_models change --unseal` for all seven models, repairs for 2026, `adapt.real_change --unseal`. Commands are in the text that file writes |
 | Site: real results in place of invented charts | Waiting for D2 |
 | P1: data-terms scan, secrets scan, fresh clone, README, DEFEND, OWNER_TASK as a walkthrough | In progress |
