@@ -11,14 +11,14 @@ repaired.
 `README.md:3`
 
 **2. What did you find?**
-No sign that forecasts broke. Beyond Ontario's rise, BC's error rose by 0.49 points and Alberta's fell by 0.74. Both sit inside what ten
-ordinary Novembers show. No repair stood out either.
+No clear sign that forecasts broke. Beyond Ontario's rise, BC's error rose by 0.49 points and Alberta's fell by 0.74. Both sit inside
+what ten ordinary Novembers show. No repair stood out either.
 `docs/RESULTS_2026.md`
 
 **3. So is it "nothing happened"?**
-No. It's "too noisy to see anything small". Ordinary Novembers differ from each other by up to about 3 points in BC, so
-a break of half a point would be invisible. The rules and settings were committed before the data was opened, so nobody could pick a
-kinder reading afterwards.
+No. It's "too noisy to see anything small". To stand out, a break had to be about 1.5 points in BC or 1 point in Alberta above a
+typical year. Half a point would be invisible. The rules and settings were committed before the data was opened, so nobody could pick
+a kinder reading afterwards.
 `docs/decisions/06-judging-november-2026.md`
 
 **4. Could your simulation be too weak to break anything?**

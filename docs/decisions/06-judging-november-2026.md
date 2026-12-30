@@ -32,4 +32,5 @@ size of demand ("too early to tell"). No forecast error for November 2026 had be
 
 Any change after November 2026 is opened goes below, with a date and a reason.
 
-**Opened on 29 December 2026**, from commit ed2837b. Results: [RESULTS_2026.md](../RESULTS_2026.md). No changes to the rules since.
+**Opened on 29 December 2026**, from commit ed2837b. Results: [RESULTS_2026.md](../RESULTS_2026.md). No changes to the rules since. After
+opening, `real_change.py` was changed once, to list the models in the report's usual order. No number moved.

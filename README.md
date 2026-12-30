@@ -2,8 +2,8 @@
 
 When BC and Alberta stopped changing their clocks in November 2026, did forecasts of tomorrow's electricity demand get worse?
 
-**No sign of it, but small damage would have been missed.** Forecast error moved no more than in ten ordinary Novembers. Those years
-differ so much from each other that only a large break could have stood out.
+**No clear sign of it, but small damage would have been missed.** Forecast error moved no more than in ten ordinary Novembers. Those
+years differ a lot from each other, so only a break of about 1.5 points in BC or 1 point in Alberta could have stood out.
 
 **See it:** https://clockbreak.vercel.app
 
