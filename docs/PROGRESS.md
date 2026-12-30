@@ -39,3 +39,8 @@ Every blob in every commit, the live site, CI artifacts and releases were checke
   (`y_mw` in each score file, `api/daily.py`) and last-week or latest-day demand copied as a forecast. `api/README.md` now warns first.
 - `docs/RESULTS*.md` and the site hold average errors worked out from operator data, not demand.
 - CI artifacts: seven gitleaks reports, no data. No releases, no other branches.
+
+## Web design upgrade, 30 December 2026
+- **Commit:** `23e99c8` (`web/index.html`, `web/src/App.tsx`, `web/src/charts.tsx`, `web/src/observatory.tsx`, `web/src/style.css`, `web/e2e/page.spec.ts`).
+- **Changes:** Upgraded the site to a Daylight Power Grid Dispatch & ML Regime-Shift Observatory palette (`#F4F7FA` / `#FFFFFF` / `#EBF0F6`, Solar-Gold / Grid-Cobalt / Signal-Teal), added the interactive Solar vs. Wall-Clock 60-Min Phase Visualizer, the interactive Model & Feature-Set Inspector with before→after MAPE delta bars, and the verified 5-item ML Engineering & Validation Spec Strip while keeping all real November 2026 tables, mark geometry, and demo disclosures intact.
+- **Verification:** `npm run build` (164 ms), `npm run build:demo` (181 ms), `npm test` (64 passed in 23.6 s across phone/desktop light/dark including axe-core, mark-position, overflow, reduced-motion, and copy rules). Visually inspected `1440px` and `390px` Chromium screenshots with zero overflow or label overlap.
