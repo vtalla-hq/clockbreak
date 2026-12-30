@@ -24,7 +24,12 @@ The demo runs the real job with invented demand and a **simulated clock**, so it
 synthetic records only, and Vercel runs `npm run build:demo` in `web/`.
 
 ## Starting the live forecasts (owner)
-Real demand from 1 November 2026 on is sealed. After Project A's main regression:
+Off today. **Check the operators' terms first.** The record holds hourly operator data in two ways: each score file keeps the
+real demand beside the forecast, and the "same hour last week" and "latest published day" forecasts are copies of real demand.
+Step 3 would push that to GitHub, and the service would serve it. If the terms don't allow that, skip step 3 and keep the service
+off the internet: then nothing outside this computer proves when a forecast was made. Or change the job first to store only errors
+and a trained model's forecasts.
+
 
 1. In `infra/live.env` change `CLOCKBREAK_UNSEAL=no` to `yes` and commit. That is the switch.
 2. Schedule `bash infra/daily.sh` between 01:00 and 04:00 UTC, on the machine with Project A's staged data, after its
@@ -32,7 +37,7 @@ Real demand from 1 November 2026 on is sealed. After Project A's main regression
 3. Give `data/record` a remote (`git -C data/record remote add origin <this repo>`). The job then pushes the
    `live-record` branch. Protect that branch against force pushes on GitHub.
 
-Then add the past-November chart: `uv run python -m api.daily compare --period nov-2025`, and `nov-2026 --unseal`.
+Then add the past-November chart: `uv run python -m api.daily compare --period nov-2025`, and `nov-2026 --unseal`. It holds error averages only.
 
 The job refuses a day that has begun, a day whose inputs aren't final yet, any path that is or ever was in the record,
 and mixing real with synthetic forecasts. There is no option to set the time.

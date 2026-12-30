@@ -26,5 +26,7 @@ Every blob in every commit, the live site, CI artifacts and releases were checke
   version, ed0192861fcf, and all 72 hourly values to 0.05 MW. The files on the site are byte for byte those in git.
 - `docs/PRIOR_ART.md` line 157, from commit bd4092f: two real IESO figures, one hour of Ontario and Northwest demand, quoted with a link.
   Now a percentage in the current file; the two numbers stay in history. IESO's terms allow limited use with a notice.
+- **A risk that is off today:** if the owner starts the live job and gives its record a GitHub remote, it would push hourly real demand
+  (`y_mw` in each score file, `api/daily.py`) and last-week or latest-day demand copied as a forecast. `api/README.md` now warns first.
 - `docs/RESULTS*.md` and the site hold average errors worked out from operator data, not demand.
 - CI artifacts: seven gitleaks reports, no data. No releases, no other branches.

@@ -3,7 +3,9 @@
 Code wins if this file and `src/clockbreak/config.py` ever disagree; fix the file.
 
 ## The seal
-Project A forbids looking at November 2026 demand levels before its owner runs the main regression.
+Project A forbade looking at November 2026 demand levels before its main regression was run. That regression is done, and this repo
+opened the data on 29 December 2026 ([the rules and the record](decisions/06-judging-november-2026.md)). The switch stays, so nothing
+reads those months by accident.
 - `load_demand()` drops demand from local 1 November 2026 on. **Never read `load.parquet` directly.**
 - `--unseal` (or `load_demand(unseal=True)`) turns that off. Only the owner decides to use it, after that
   regression. The run is then tagged `unsealed=True`. Tests use it on synthetic data only.
