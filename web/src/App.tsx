@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { Component, type ReactNode, useEffect, useState } from "react";
 import { type Forecast, get, REGIONS, type Scores } from "./api";
 import { HourPanels, RepairsChart, RisesChart, signed } from "./charts";
 import realChange from "./real-change.json";
@@ -56,12 +56,36 @@ function Show<T>({ value, empty, children }: { value: Loaded<T>; empty: ReactNod
   return value.data === null ? <p className="empty">{empty}</p> : <>{children(value.data)}</>;
 }
 
+/** A broken answer from the service must not take the real results down with it. */
+class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  render() {
+    return this.state.broken ? <p role="alert">This part couldn't be shown: the service sent an answer it can't read.</p> : this.props.children;
+  }
+}
+
+const median = (values: number[]) => {
+  const v = [...values].sort((a, b) => a - b);
+  return (v[Math.floor((v.length - 1) / 2)]! + v[Math.ceil((v.length - 1) / 2)]!) / 2;
+};
+
 const ORDINARY = realChange.rises.filter((r) => r.year < 2026);
 const RISE_2026 = realChange.rises.find((r) => r.year === 2026)!;
 const BC_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.BC));
 const BC_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.BC));
 const AB_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.AB));
 const AB_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.AB));
+
+// How far above a typical year a rise had to be to stand out from all ten.
+const visible = (region: "BC" | "AB") => {
+  const past = ORDINARY.map((r) => r.beyond[region]);
+  return Math.round((Math.max(...past) - median(past)) * 10) / 10;
+};
+// Ontario's rings are drawn but aren't in the count.
+const RINGS = realChange.repairs.filter((r) => r.helped && r.region !== "ON_EX_NW").length;
 
 const CLOCK_MODELS = realChange.models.filter((m) => m.inputs !== "clock + sun + UTC");
 const SUN_MODELS = realChange.models.filter((m) => m.inputs === "clock + sun + UTC");
@@ -71,10 +95,11 @@ export function App() {
   const scores = useApi<Scores>("/api/scores");
 
   const labels = [
-    forecast.state === "ready" && forecast.data?.data_label,
+    ...(forecast.state === "ready" && forecast.data ? [forecast.data.data_label] : []),
     ...(scores.state === "ready" ? (scores.data?.days ?? []).map((d) => d.data_label) : []),
   ];
-  const isSynthetic = labels.includes("synthetic");
+  // Anything not marked as real counts as invented.
+  const invented = SAVED || labels.some((label) => label !== "staged");
 
   return (
     <>
@@ -91,11 +116,11 @@ export function App() {
         <h1>BC and Alberta stopped changing their clocks. Forecasts of their electricity demand didn't get clearly worse.</h1>
         <p className="lead">
           On 1 November 2026 Ontario set its clocks back an hour, and BC and Alberta didn't. Models that forecast
-          tomorrow's demand had learned from years when all three did. Compared with Ontario, their average error moved
-          by <strong>{signed(RISE_2026.beyond.BC)} percentage points</strong> in BC (ordinary years {signed(BC_ORD_MIN)}{" "}
+          tomorrow's demand had learned from years when all three did. In the four
+          weeks after, their average error, measured against Ontario's, moved by <strong>{signed(RISE_2026.beyond.BC)} percentage points</strong> in BC (ordinary years {signed(BC_ORD_MIN)}{" "}
           to {signed(BC_ORD_MAX)}) and by <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)}{" "}
-          to {signed(AB_ORD_MAX)}). Small damage could still be hidden: ordinary Novembers differ that much. No repair
-          stood out either.
+          to {signed(AB_ORD_MAX)}). Ordinary Novembers differ so much that a break had to be about {visible("BC")} points in
+          BC or {visible("AB")} in Alberta to stand out. Updating the models with new data didn't clearly help either.
         </p>
       </header>
 
@@ -103,8 +128,10 @@ export function App() {
         <section className="band band-main" aria-labelledby="sec-rises">
           <h2 id="sec-rises">November 2026 against ten ordinary Novembers</h2>
           <p className="section-intro">
-            Rise in average error (MAPE, points) from the 28 days before 1 November to the 28 days after, averaged over
-            LightGBM, the small Transformer and the PyTorch network using clock-hour inputs.
+            How much the average error (MAPE, the miss as a percent of demand) rose from the 28 days before each year's
+            November change date to the 28 days after. Averaged over the three models trained here: LightGBM, a small
+            Transformer and a PyTorch network, told the clock hour but nothing about the sun. Their settings were chosen
+            on months that include the 28 days before the 2026 change, so 2026's rise may look slightly too big.
           </p>
           <RisesChart rises={realChange.rises} ranges={realChange.ranges} />
         </section>
@@ -112,9 +139,11 @@ export function App() {
         <section className="band" aria-labelledby="sec-repairs">
           <h2 id="sec-repairs">Did any repair help?</h2>
           <p className="section-intro">
-            A repair updates a model with a few days of data from after the change. A 2026 dot has to sit to the right of its ordinary-winter bar to count; {realChange.tried.helped} of{" "}
-            {realChange.tried.cells} checks in BC and Alberta did (that count includes LightGBM with sun inputs, not drawn here),
-            and chance alone gives about {Math.round(realChange.tried.cells / realChange.rises.length)}.
+            A repair updates a model with a few days of data from after the change, or feeds it the old clock. A 2026 dot
+            has to sit to the right of its ordinary-winter bar to count. {realChange.tried.helped} of{" "}
+            {realChange.tried.cells} checks in BC and Alberta did; chance alone gives about{" "}
+            {Math.round(realChange.tried.cells / realChange.rises.length)}. {RINGS} of the {realChange.tried.helped} have a
+            ring in the PyTorch view; the rest used sun inputs, which aren't drawn. Ontario's ring isn't counted.
           </p>
           <RepairsChart repairs={realChange.repairs} />
         </section>
@@ -148,15 +177,19 @@ export function App() {
             No live forecasts have been published. The charts below show the daily forecast and miss layout built for a
             live feed.
           </p>
-          {isSynthetic && (
+          {invented && (
             <aside className="banner" aria-label="Demo notice">
               <strong>Demo with invented data.</strong> The demand {SAVED ? "in these charts" : "in this section"} is
               synthetic and the publishing times are simulated. It says nothing about the real provinces.
               {SAVED && " This is a saved copy, not a live forecast."}
             </aside>
           )}
-          <ForecastSection value={forecast} />
-          <MissSection value={scores} />
+          <Guard>
+            <ForecastSection value={forecast} />
+          </Guard>
+          <Guard>
+            <MissSection value={scores} invented={invented} />
+          </Guard>
         </section>
       </main>
 
@@ -251,7 +284,7 @@ function ForecastSection({ value }: { value: Loaded<Forecast> }) {
   );
 }
 
-function MissSection({ value }: { value: Loaded<Scores> }) {
+function MissSection({ value, invented }: { value: Loaded<Scores>; invented: boolean }) {
   const [yesterday] = useState(() => new Date(Date.parse(`${today()}T12:00:00Z`) - 864e5).toISOString().slice(0, 10));
   // Nothing may be out for yesterday yet, and then the heading mustn't claim it is.
   const none = value.state === "ready" && !value.data?.latest.some((m) => m.window_date === yesterday);
@@ -269,7 +302,7 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
                 after about two, so the dates differ.
               </p>
               <HourPanels
-                label="Forecast against real demand by hour"
+                label={`Forecast against ${invented ? "invented" : "real"} demand by hour`}
                 unit="MW"
                 digits={0}
                 panels={s.latest.map((m) => ({
@@ -282,7 +315,7 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
                       points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })),
                     },
                     {
-                      name: "Actual demand",
+                      name: invented ? "Actual demand (invented)" : "Actual demand",
                       tone: "other",
                       points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_mw })),
                     },

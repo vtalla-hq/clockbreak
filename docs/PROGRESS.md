@@ -7,8 +7,8 @@ For whoever continues this work. Trust only what you re-run. Rules: `~/portfolio
 | D1a: code in `src/model/`, tests, settings grid on January to October 2026, settings and seeds committed | Done. Settings fixed in a3eadf7: 20 epochs, seeds 0, 1, 2 |
 | D1b: review by a new Opus agent, second look by Neon | Opus: no leaks, resume holds, eight findings, all fixed. Neon: maths, signs, days, seal and clock rules match; five smaller findings, all fixed. README still to update |
 | D1c: three seeds on ten past Novembers, report regenerated | Done: 66 final runs, 0 missing; no loss to a simple baseline in 594 comparisons |
-| D2: rules in `docs/decisions/06`, code in `src/adapt/real_change.py` | Opened 29 December 2026, once. BC +0.49, Alberta -0.74 beyond Ontario, both within ten ordinary Novembers; no repair stands out. Results in `docs/RESULTS_2026.md` and `web/src/real-change.json`. Recalculated by a new Opus agent with its own code: every number matches; four wording findings, fixed. Left: label `inputs` in the JSON as past demand only for the simple models |
-| Site: real results in place of invented charts | Neon builder working in `web/` |
+| D2: rules in `docs/decisions/06`, code in `src/adapt/real_change.py` | Opened 29 December 2026, once. BC +0.49, Alberta -0.74 beyond Ontario, both within ten ordinary Novembers; no repair stands out. Results in `docs/RESULTS_2026.md` and `web/src/real-change.json`. Recalculated by a new Opus agent with its own code: every number matches; four wording findings, fixed. |
+| Site: real results in place of invented charts | Done. Built by Neon, reviewed by a new Opus agent: every drawn mark was right, but the tests would have missed swapped regions. 14 of 16 findings fixed. Left as they are: Ontario's ordinary dots overlap at zero (all are 0.00 by definition), and the GitHub link works for outsiders once the repo is public |
 | P1: data-terms scan, secrets scan, fresh clone, README, DEFEND, OWNER_TASK as a walkthrough | In progress |
 
 ## Facts to keep

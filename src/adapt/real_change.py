@@ -214,8 +214,8 @@ def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
     else:
         out.append("Not given: neither region was worse than in every ordinary November.\n")
 
-    def rounded(v):
-        return round(float(v), 3)
+    def rounded(v):  # six decimals: the page rounds to two, and rounding twice can move the last digit
+        return round(float(v), 6)
 
     page = {
         "rises": [

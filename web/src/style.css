@@ -866,15 +866,6 @@ footer {
 }
 
 @media (max-width: 560px) {
-  .region-heading {
-    font-size: 18px;
-  }
-  .label-2026 {
-    font-size: 17px;
-  }
-  .axis-tick {
-    font-size: 15.5px;
-  }
   .segmented button {
     font-size: 0.88rem;
     padding: 0.4rem 0.65rem;

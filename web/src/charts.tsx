@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { REGIONS, type RegionId } from "./api";
 
 export interface RiseRow {
@@ -41,6 +41,16 @@ export function signed(v: number): string {
   return `${rounded < 0 ? "−" : "+"}${Math.abs(rounded).toFixed(2)}`;
 }
 
+const PHONE = matchMedia("(max-width: 560px)");
+const usePhone = () =>
+  useSyncExternalStore(
+    (changed) => {
+      PHONE.addEventListener("change", changed);
+      return () => PHONE.removeEventListener("change", changed);
+    },
+    () => PHONE.matches,
+  );
+
 const clock = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
 function niceTicks(lo: number, hi: number): number[] {
@@ -54,7 +64,8 @@ function niceTicks(lo: number, hi: number): number[] {
 
 // --- Main strip-chart: November 2026 rises against ten ordinary Novembers ---
 
-const RISE_W = 600;
+const RISE_WIDE = 600;
+const RISE_PHONE = 330; // about the real width in pixels, so text and dots keep their size
 const RISE_H = 296;
 const RISE_LEFT = 22;
 const RISE_RIGHT = 22;
@@ -73,11 +84,10 @@ function riseValue(row: RiseRow, region: RegionId, mode: "beyond" | "raw"): numb
   return region === "ON_EX_NW" ? 0 : row.beyond[region];
 }
 
-function riseX(v: number): number {
-  return RISE_LEFT + ((v - RISE_MIN) / (RISE_MAX - RISE_MIN)) * (RISE_W - RISE_LEFT - RISE_RIGHT);
-}
+const riseScale = (width: number) => (v: number) =>
+  RISE_LEFT + ((v - RISE_MIN) / (RISE_MAX - RISE_MIN)) * (width - RISE_LEFT - RISE_RIGHT);
 
-function dodgeOffsets(rows: RiseRow[], region: RegionId, mode: "beyond" | "raw"): Map<number, number> {
+function dodgeOffsets(rows: RiseRow[], region: RegionId, mode: "beyond" | "raw", riseX: (v: number) => number): Map<number, number> {
   const out = new Map<number, number>();
   const ordinary = rows.filter((r) => r.year < 2026);
   if (mode === "beyond" && region === "ON_EX_NW") {
@@ -85,18 +95,19 @@ function dodgeOffsets(rows: RiseRow[], region: RegionId, mode: "beyond" | "raw")
     out.set(2026, 0);
     return out;
   }
-  const placed: { x: number; y: number }[] = [];
-  const candidates = [0, -7, 7, -14, 14, -21, 21];
+  const now = rows.find((r) => r.year === 2026)!;
+  const placed = [{ x: riseX(riseValue(now, region, mode)), y: 0, gap: 13 }];
+  const candidates = [0, 11, 22, 33, -11, -22]; // down before up: the 2026 label is above
   for (const r of [...ordinary].sort((a, b) => riseValue(a, region, mode) - riseValue(b, region, mode))) {
     const x = riseX(riseValue(r, region, mode));
     let dy = 0;
     for (const c of candidates) {
-      if (!placed.some((p) => Math.hypot(p.x - x, p.y - c) < 10.5)) {
+      if (!placed.some((p) => Math.hypot(p.x - x, p.y - c) < p.gap)) {
         dy = c;
         break;
       }
     }
-    placed.push({ x, y: dy });
+    placed.push({ x, y: dy, gap: 10.5 });
     out.set(r.year, dy);
   }
   out.set(2026, 0);
@@ -110,6 +121,8 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
   const [rowFocusYear, setRowFocusYear] = useState<Record<RegionId, number>>({ BC: 2026, AB: 2026, ON_EX_NW: 2026 });
   const dotRefs = useRef(new Map<string, SVGGElement>());
   const reduce = useReducedMotion();
+  const width = usePhone() ? RISE_PHONE : RISE_WIDE;
+  const riseX = riseScale(width);
 
   const years = rises.map((r) => r.year);
   const moveTransition = reduce ? { duration: 0 } : { duration: 0.36, ease: [0.23, 1, 0.32, 1] as const };
@@ -192,13 +205,13 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
       <p className="mode-note">
         {mode === "beyond"
           ? "Each dot is that region's error rise minus Ontario's rise in the same year, so Ontario gathers at zero."
-          : "Each dot is that region's own error rise from the 28 days before 1 November to the 28 days after."}
+          : "Each dot is that region's own error rise, before and after that year's November change date."}
       </p>
 
       <div className="strip-frame">
         <svg
           className="rises-svg"
-          viewBox={`0 0 ${RISE_W} ${RISE_H}`}
+          viewBox={`0 0 ${width} ${RISE_H}`}
           role="group"
           aria-label={`Rise in forecast error across BC, Alberta and Ontario, showing ${mode === "beyond" ? "Beyond Ontario" : "Rise in each region"}`}
         >
@@ -215,7 +228,7 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
               />
             ))}
             {Array.from({ length: 14 }, (_, i) => RISE_TOP + (i + 1) * 18).map((y) => (
-              <line key={`hm-${y}`} className="grid-minor" x1={RISE_LEFT} x2={RISE_W - RISE_RIGHT} y1={y} y2={y} />
+              <line key={`hm-${y}`} className="grid-minor" x1={RISE_LEFT} x2={width - RISE_RIGHT} y1={y} y2={y} />
             ))}
             {RISE_TICKS.map((t) => (
               <g key={`vt-${t}`}>
@@ -231,17 +244,21 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
                 </text>
               </g>
             ))}
-            <line className="row-sep" x1={RISE_LEFT} x2={RISE_W - RISE_RIGHT} y1={96} y2={96} />
-            <line className="row-sep" x1={RISE_LEFT} x2={RISE_W - RISE_RIGHT} y1={182} y2={182} />
-            <line className="row-sep" x1={RISE_LEFT} x2={RISE_W - RISE_RIGHT} y1={RISE_H - RISE_BOTTOM} y2={RISE_H - RISE_BOTTOM} />
+            <line className="row-sep" x1={RISE_LEFT} x2={width - RISE_RIGHT} y1={96} y2={96} />
+            <line className="row-sep" x1={RISE_LEFT} x2={width - RISE_RIGHT} y1={182} y2={182} />
+            <line className="row-sep" x1={RISE_LEFT} x2={width - RISE_RIGHT} y1={RISE_H - RISE_BOTTOM} y2={RISE_H - RISE_BOTTOM} />
           </g>
 
           {REGIONS.map((region) => {
             const cy = ROW_Y[region.id];
-            const offsets = dodgeOffsets(rises, region.id, mode);
+            const offsets = dodgeOffsets(rises, region.id, mode, riseX);
             const row2026 = rises.find((r) => r.year === 2026)!;
             const v2026 = riseValue(row2026, region.id, mode);
             const x2026 = riseX(v2026);
+            const above = rises
+              .filter((r) => Math.abs(riseX(riseValue(r, region.id, mode)) - x2026) < 48)
+              .map((r) => offsets.get(r.year) ?? 0);
+            const labelY = cy - 17 + Math.min(0, ...above);
             const ci = region.id !== "ON_EX_NW" ? ranges[region.id] : undefined;
 
             return (
@@ -249,7 +266,7 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
                 <text className="region-heading svg-halo" x={RISE_LEFT + 6} y={ROW_LABEL_Y[region.id]}>
                   {region.name}
                 </text>
-                <line className="track-axis" x1={RISE_LEFT} x2={RISE_W - RISE_RIGHT} y1={cy} y2={cy} aria-hidden="true" />
+                <line className="track-axis" x1={RISE_LEFT} x2={width - RISE_RIGHT} y1={cy} y2={cy} aria-hidden="true" />
 
                 {ci && (
                   <motion.g
@@ -287,7 +304,7 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
                       role="button"
                       tabIndex={isTabStop ? 0 : -1}
                       aria-label={`${row.year}, ${region.name}: ${signed(val)} points${mode === "beyond" ? " beyond Ontario" : ""}`}
-                      onMouseEnter={() => pick(region.id, row.year)}
+                      onPointerMove={() => isSelected || pick(region.id, row.year)}
                       onFocus={() => pick(region.id, row.year)}
                       onClick={() => pick(region.id, row.year, true)}
                       onKeyDown={(e) => onDotKeyDown(e, region.id, row.year)}
@@ -299,7 +316,7 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
                   );
                 })}
 
-                <motion.g aria-hidden="true" initial={false} animate={{ x: x2026, y: cy - 17 }} transition={moveTransition}>
+                <motion.g aria-hidden="true" initial={false} animate={{ x: x2026, y: labelY }} transition={moveTransition}>
                   <text className="label-2026 svg-halo" x={0} y={0} textAnchor="middle">
                     2026: {signed(v2026)}
                   </text>
@@ -374,6 +391,8 @@ export function RepairsChart({ repairs }: { repairs: RepairRow[] }) {
   const [picked, setPicked] = useState<RepairRow | null>(null);
 
   const scale = MODEL_SCALES[model];
+  const phone = usePhone();
+  const labelled = scale.ticks.filter((t) => !(phone && model === "scratch-net" && t === 0.5)); // it would touch the 0
   const pctNum = (v: number) => 6 + ((v - scale.min) / (scale.max - scale.min)) * 88;
   const pct = (v: number) => `${pctNum(v)}%`;
   const pctSpan = (a: number, b: number) => `${Math.max(0.8, pctNum(b) - pctNum(a))}%`;
@@ -382,6 +401,18 @@ export function RepairsChart({ repairs }: { repairs: RepairRow[] }) {
     picked && picked.model === model
       ? picked
       : rows.find((r) => r.region === "BC" && r.method === "retrain" && r.days === 3) ?? rows[0]!;
+
+  // Cells are in reading order, three to a row, so up and down move by three.
+  const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3, Home: -1000, End: 1000 };
+  const onCellKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const move = moves[e.key];
+    if (move === undefined) return;
+    e.preventDefault();
+    const cells = [...e.currentTarget.closest(".repair-grid")!.querySelectorAll<HTMLButtonElement>(".repair-cell")];
+    const to = cells.indexOf(e.currentTarget) + move;
+    if (Math.abs(move) < 1000 && !cells[to]) return;
+    cells[Math.min(cells.length - 1, Math.max(0, to))]!.focus();
+  };
 
   const describe = (row: RepairRow) => {
     const region = REGIONS.find((r) => r.id === row.region)?.name ?? row.region;
@@ -477,7 +508,9 @@ export function RepairsChart({ repairs }: { repairs: RepairRow[] }) {
                       key={region.id}
                       className={`repair-cell ${isActive ? "is-active" : ""}`}
                       aria-label={describe(row)}
-                      onMouseEnter={() => setPicked(row)}
+                      tabIndex={row === active ? 0 : -1}
+                      onKeyDown={onCellKey}
+                      onPointerMove={() => setPicked(row)}
                       onFocus={() => setPicked(row)}
                       onClick={() => setPicked(row)}
                     >
@@ -508,7 +541,7 @@ export function RepairsChart({ repairs }: { repairs: RepairRow[] }) {
           <span />
           {REGIONS.map((r) => (
             <div className="repair-axis-col" key={r.id}>
-              {scale.ticks.map((t) => (
+              {labelled.map((t) => (
                 <span key={t} style={{ left: pct(t) }}>
                   {t === 0 ? "0" : t > 0 ? `+${t}` : `−${Math.abs(t)}`}
                 </span>
@@ -521,6 +554,7 @@ export function RepairsChart({ repairs }: { repairs: RepairRow[] }) {
 
       <div className="readout-bar" role="status" aria-live="polite">
         <span className="readout-value">{describe(active)}</span>
+        <span className="readout-hint">Hover, tap, or use arrow keys to inspect each repair.</span>
       </div>
 
       <details>
@@ -584,13 +618,11 @@ export function HourPanels(props: {
   panels: Panel[];
   unit: string;
   digits: number;
-  sharedScale?: boolean; // for errors, which can be compared; demand levels can't
 }) {
-  const { label, panels, unit, digits, sharedScale } = props;
+  const { label, panels, unit, digits } = props;
   const [step, setStep] = useState(18);
   const id = useId();
   const show = (value: number) => value.toLocaleString("en-CA", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const all = panels.flatMap((p) => p.lines.flatMap((l) => l.points.map((q) => q.value)));
   const at = (region: RegionId) =>
     panels.find((p) => p.region === region)?.lines.flatMap((l) => (l.points[step] ? [{ ...l, ...l.points[step] }] : [])) ?? [];
   const hour = panels.flatMap((p) => p.lines).find((l) => l.points[step])?.points[step]?.hour ?? step;
@@ -618,7 +650,7 @@ export function HourPanels(props: {
               {panel?.note && <p className="note">{panel.note}</p>}
               {panel ? (
                 <>
-                  <Plot panel={panel} values={sharedScale ? all : undefined} zero={sharedScale} step={step} onStep={setStep} />
+                  <Plot panel={panel} step={step} onStep={setStep} />
                   <p className="readout" aria-hidden="true">
                     {clock(at(r.id)[0]?.hour ?? hour)}{" "}
                     {at(r.id).map((l) => (
@@ -680,10 +712,10 @@ export function HourPanels(props: {
   );
 }
 
-function Plot(props: { panel: Panel; values?: number[]; zero?: boolean; step: number; onStep: (step: number) => void }) {
-  const { panel, zero, step, onStep } = props;
-  const values = props.values ?? panel.lines.flatMap((l) => l.points.map((p) => p.value));
-  const ticks = niceTicks(zero ? 0 : Math.min(...values), Math.max(...values));
+function Plot(props: { panel: Panel; step: number; onStep: (step: number) => void }) {
+  const { panel, step, onStep } = props;
+  const values = panel.lines.flatMap((l) => l.points.map((p) => p.value));
+  const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const [lo, hi] = [ticks[0]!, ticks[ticks.length - 1]!];
   const x = (i: number) => LEFT + (i / 23) * (W - LEFT - RIGHT);
   const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM);
