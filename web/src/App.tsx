@@ -1,6 +1,7 @@
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { type Forecast, get, REGIONS, type Scores } from "./api";
 import { HourPanels, RepairsChart, RisesChart, signed } from "./charts";
+import { EngineeringSpecStrip, ModelInspector, type ModelRow, PhaseVisualizer } from "./observatory";
 import realChange from "./real-change.json";
 
 const MODEL_NAMES: Record<string, string> = {
@@ -79,6 +80,9 @@ const BC_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.BC));
 const AB_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.AB));
 const AB_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.AB));
 
+const rankOf2026 = (region: "BC" | "AB") =>
+  1 + ORDINARY.filter((r) => r.beyond[region] > RISE_2026.beyond[region]).length;
+
 // How far above a typical year a rise had to be to stand out from all ten.
 const visible = (region: "BC" | "AB") => {
   const past = ORDINARY.map((r) => r.beyond[region]);
@@ -108,20 +112,73 @@ export function App() {
       </a>
       <header className="site-header">
         <div className="masthead">
-          <span className="brand" translate="no">
-            ClockBreak
-          </span>
-          <span className="masthead-note">November 2026 power demand forecasts</span>
+          <div className="masthead-brand">
+            <span className="brand-mark" aria-hidden="true" />
+            <span className="brand" translate="no">
+              ClockBreak
+            </span>
+          </div>
+          <div className="masthead-telemetry">
+            <span className="masthead-note">November 2026 power demand forecasts</span>
+            <span className="masthead-sep" aria-hidden="true" />
+            <span className="masthead-code" translate="no">
+              BC / AB vs ON_EX_NW
+            </span>
+          </div>
         </div>
-        <h1>BC and Alberta stopped changing their clocks. Forecasts of their electricity demand didn't get clearly worse.</h1>
-        <p className="lead">
-          On 1 November 2026 Ontario set its clocks back an hour, and BC and Alberta didn't. Models that forecast
-          tomorrow's demand had learned from years when all three did. In the four
-          weeks after, their average error, measured against Ontario's, moved by <strong>{signed(RISE_2026.beyond.BC)} percentage points</strong> in BC (ordinary years {signed(BC_ORD_MIN)}{" "}
-          to {signed(BC_ORD_MAX)}) and by <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)}{" "}
-          to {signed(AB_ORD_MAX)}). Ordinary Novembers differ so much that a break had to be about {visible("BC")} points in
-          BC or {visible("AB")} in Alberta to stand out. Updating the models with new data didn't clearly help either.
-        </p>
+
+        <div className="hero-opening">
+          <h1>BC and Alberta stopped changing their clocks. Forecasts of their electricity demand didn't get clearly worse.</h1>
+          <p className="lead">
+            On 1 November 2026 Ontario set its clocks back an hour, and BC and Alberta didn't. Models that forecast
+            tomorrow's demand had learned from years when all three did. In the four
+            weeks after, their average error, measured against Ontario's, moved by <strong>{signed(RISE_2026.beyond.BC)} percentage points</strong> in BC (ordinary years {signed(BC_ORD_MIN)}{" "}
+            to {signed(BC_ORD_MAX)}) and by <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)}{" "}
+            to {signed(AB_ORD_MAX)}). Ordinary Novembers differ so much that a break had to be about {visible("BC")} points in
+            BC or {visible("AB")} in Alberta to stand out. Updating the models with new data didn't clearly help either.
+          </p>
+        </div>
+
+        <div className="observatory-deck">
+          <div className="telemetry-column" aria-label="Key November 2026 findings">
+            <div className="kpi-card kpi-solar">
+              <div className="kpi-top">
+                <span className="kpi-region">BC beyond Ontario</span>
+                <span className="kpi-rank">Rank {rankOf2026("BC")} of {realChange.rises.length}</span>
+              </div>
+              <p className="kpi-value">{signed(RISE_2026.beyond.BC)} pts</p>
+              <p className="kpi-sub">
+                95% range {signed(realChange.ranges.BC[0]!)} to {signed(realChange.ranges.BC[1]!)} — within ten ordinary Novembers
+              </p>
+            </div>
+
+            <div className="kpi-card kpi-cobalt">
+              <div className="kpi-top">
+                <span className="kpi-region">Alberta beyond Ontario</span>
+                <span className="kpi-rank">Rank {rankOf2026("AB")} of {realChange.rises.length}</span>
+              </div>
+              <p className="kpi-value">{signed(RISE_2026.beyond.AB)} pts</p>
+              <p className="kpi-sub">
+                95% range {signed(realChange.ranges.AB[0]!)} to {signed(realChange.ranges.AB[1]!)} — within ten ordinary Novembers
+              </p>
+            </div>
+
+            <div className="kpi-card kpi-teal">
+              <div className="kpi-top">
+                <span className="kpi-region">Repairs above all ten winters</span>
+                <span className="kpi-rank">Chance expectation ~{Math.round(realChange.tried.cells / realChange.rises.length)}</span>
+              </div>
+              <p className="kpi-value">
+                {realChange.tried.helped} / {realChange.tried.cells}
+              </p>
+              <p className="kpi-sub">
+                Retrain, reweight, last-layer tune &amp; clock shift across 3, 7, 14 and 28 days
+              </p>
+            </div>
+          </div>
+
+          <PhaseVisualizer />
+        </div>
       </header>
 
       <main id="main">
@@ -151,24 +208,30 @@ export function App() {
         <section className="band" aria-labelledby="sec-models">
           <h2 id="sec-models">Every model before and after, 2026</h2>
           <p className="section-intro">
-            Average error (MAPE, %) in the 28 days before and after 1 November 2026 using clock-hour inputs (or past
-            demand for simple baselines). Lower is better.
+            Average error (MAPE, %) in the 28 days before and after 1 November 2026 across all trained, pretrained and
+            baseline models. Toggle input sets below to inspect before-to-after shifts; full verified tables follow.
+            Lower is better.
           </p>
-          <ModelsTable rows={CLOCK_MODELS} label="Average error before and after, clock-hour inputs" />
-          <details className="sun-details">
-            <summary>Models with sun and UTC inputs</summary>
-            <ModelsTable rows={SUN_MODELS} label="Average error before and after, clock, sun and UTC inputs" />
-          </details>
+          <ModelInspector models={realChange.models} modelName={modelName} />
+          <div className="models-tables-block">
+            <h3 className="table-subheading">Clock-hour inputs and simple baselines</h3>
+            <ModelsTable rows={CLOCK_MODELS} label="Average error before and after, clock-hour inputs" />
+            <details className="sun-details">
+              <summary>Models with sun and UTC inputs</summary>
+              <ModelsTable rows={SUN_MODELS} label="Average error before and after, clock, sun and UTC inputs" />
+            </details>
+          </div>
         </section>
 
         <section className="band" aria-labelledby="sec-check">
           <h2 id="sec-check">How to check it</h2>
-          <p>
+          <p className="section-intro">
             The scoring rules and decision thresholds were committed before November 2026 demand was opened, and a second
             agent recalculated the results with its own code. Code, decision notes and reproduction
             commands are in the repository on{" "}
             <a href="https://github.com/vtalla-hq/clockbreak">GitHub (vtalla-hq/clockbreak)</a>.
           </p>
+          <EngineeringSpecStrip />
         </section>
 
         <section className="band demo-section" aria-labelledby="sec-demo">
@@ -202,8 +265,6 @@ export function App() {
     </>
   );
 }
-
-type ModelRow = (typeof realChange.models)[number];
 
 function ModelsTable({ rows, label }: { rows: ModelRow[]; label: string }) {
   const pair = (values: number[]) => `${values[0]!.toFixed(2)} → ${values[1]!.toFixed(2)}`;

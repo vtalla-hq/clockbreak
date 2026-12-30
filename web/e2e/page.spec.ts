@@ -357,3 +357,26 @@ test("before the first forecast, and when the service is down", async ({ page })
   await expect(page.getByText("No forecast yet.")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(/couldn't be loaded/);
 });
+
+test("phase visualizer and model feature-set inspector toggle cleanly", async ({ page }) => {
+  await open(page);
+  const preBtn = page.getByRole("button", { name: "Pre-change (all aligned)", exact: true });
+  const postBtn = page.getByRole("button", { name: "Post-Nov 1 2026 (60m split)", exact: true });
+  await expect(postBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".phase-readout")).toContainText("Post-Nov 1 2026");
+
+  await preBtn.click();
+  await expect(preBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".phase-readout")).toContainText("Pre-change (2016–2025)");
+
+  const rows = page.locator(".inspector-row");
+  const clockCount = realChange.models.filter((m) => m.inputs !== "clock + sun + UTC").length;
+  const sunCount = realChange.models.filter((m) => m.inputs === "clock + sun + UTC").length;
+  await expect(rows).toHaveCount(clockCount);
+
+  await page.getByRole("button", { name: "Clock + sun + UTC inputs", exact: true }).click();
+  await expect(rows).toHaveCount(sunCount);
+
+  await page.getByRole("button", { name: "All models", exact: true }).click();
+  await expect(rows).toHaveCount(realChange.models.length);
+});

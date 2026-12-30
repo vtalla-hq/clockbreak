@@ -125,8 +125,8 @@ export function RisesChart(props: { rises: RiseRow[]; ranges: { BC: number[]; AB
   const riseX = riseScale(width);
 
   const years = rises.map((r) => r.year);
-  const moveTransition = reduce ? { duration: 0 } : { duration: 0.36, ease: [0.23, 1, 0.32, 1] as const };
-  const fadeTransition = reduce ? { duration: 0 } : { duration: 0.22, ease: [0.23, 1, 0.32, 1] as const };
+  const moveTransition = reduce ? { duration: 0 } : { duration: 0.28, ease: [0.23, 1, 0.32, 1] as const };
+  const fadeTransition = reduce ? { duration: 0 } : { duration: 0.2, ease: [0.23, 1, 0.32, 1] as const };
 
   const shown = selected ?? { region: "BC" as RegionId, year: 2026 };
   const activeRow = rises.find((r) => r.year === shown.year) ?? rises[rises.length - 1]!;
