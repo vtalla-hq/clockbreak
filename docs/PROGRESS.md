@@ -7,8 +7,8 @@ For whoever continues this work. Trust only what you re-run. Rules: `~/portfolio
 | D1a: code in `src/model/`, tests, settings grid on January to October 2026, settings and seeds committed | Done. Settings fixed in a3eadf7: 20 epochs, seeds 0, 1, 2 |
 | D1b: review by a new Opus agent, second look by Neon | Opus: no leaks, resume holds, eight findings, all fixed. Neon: maths, signs, days, seal and clock rules match; five smaller findings, all fixed. README still to update |
 | D1c: three seeds on ten past Novembers, report regenerated | Done: 66 final runs, 0 missing; no loss to a simple baseline in 594 comparisons |
-| D2: rules in `docs/decisions/06`, code in `src/adapt/real_change.py` | **Opened on 29 December 2026** after both reviews. Running `data/open-2026.sh` (skips what is finished), log `data/open-2026.log` |
-| Site: real results in place of invented charts | Waiting for D2 |
+| D2: rules in `docs/decisions/06`, code in `src/adapt/real_change.py` | Opened 29 December 2026, once. BC +0.49, Alberta -0.74 beyond Ontario, both within ten ordinary Novembers; no repair stands out. Results in `docs/RESULTS_2026.md` and `web/src/real-change.json`. Independent recalculation running (Neon) |
+| Site: real results in place of invented charts | Neon builder working in `web/` |
 | P1: data-terms scan, secrets scan, fresh clone, README, DEFEND, OWNER_TASK as a walkthrough | In progress |
 
 ## Facts to keep

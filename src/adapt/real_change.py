@@ -249,7 +249,7 @@ def collect(found: list) -> dict:
     missing = [j[:4] for j in planned if j[2] not in runs.get(((j[0], j[1]), int(j[3][-4:])), {})]
     if missing:
         raise SystemExit(f"{len(missing)} planned runs are missing: {missing}")
-    return runs
+    return {at: runs[at] for j in planned if (at := ((j[0], j[1]), int(j[3][-4:]))) in runs}  # models in SPECS order
 
 
 def main(argv=None):

@@ -1,5 +1,21 @@
 # Results
 
+## The real change of 1 November 2026
+Written by `python -m adapt.real_change --unseal` on 2026-12-29, Windows 11, RTX 3060, commit ed2837b. Rules, committed before the
+data was opened: [decisions/06](decisions/06-judging-november-2026.md). Every table: [RESULTS_2026.md](RESULTS_2026.md).
+
+**No sign that forecasts broke, and no proof that they didn't.** Rise in error (points of MAPE) from the 28 days before to the 28
+after, beyond Ontario's rise. Average of LightGBM, the Transformer and the PyTorch network, told only the clock hour.
+
+| Region | 2026 | Ten ordinary Novembers | Rank, 1 = worst |
+|---|---|---|---|
+| BC | +0.49 [-0.43, +1.45] | -1.88 to +1.44 | 4 of 11 |
+| Alberta | -0.74 [-1.70, +0.23] | -1.02 to +0.75 | 9 of 11 |
+
+- **Too noisy for small damage.** Ordinary years swing by more than 1.5 points, so a smaller break would go unseen.
+- **Repairs:** 4 of 56 tries in BC and Alberta gained more than in any of ten ordinary winters. Chance alone would give about 5.
+  So no repair can be said to help, and no "percent recovered" is given.
+
 ## Baselines, November 2025 (a normal year: every region changed its clocks)
 Real data (`data_version` 5eb222bd8b34), no weather, 5 October to 30 November 2025, 1,368 hours per region.
 Run 2026-12-26 on Windows 11, CPU:
@@ -22,7 +38,7 @@ MAPE in percent, with 95% block-bootstrap ranges.
 was already +2.09 points [0.70, 3.76] for the first baseline. The range leaves out zero although nothing unusual
 happened. A 2026 range that leaves out zero is therefore not evidence by itself; compare it with past Novembers.
 
-MLflow runs are stored locally and aren't in git. No November 2026 score has been computed.
+MLflow runs are stored locally and aren't in git.
 
 <!-- models:start -->
 ## Trained and pretrained models

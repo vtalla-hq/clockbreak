@@ -31,3 +31,5 @@ size of demand ("too early to tell"). No forecast error for November 2026 had be
 - Many side numbers are shown. Some will look unusual by chance.
 
 Any change after November 2026 is opened goes below, with a date and a reason.
+
+**Opened on 29 December 2026**, from commit ed2837b. Results: [RESULTS_2026.md](../RESULTS_2026.md). No changes to the rules since.
