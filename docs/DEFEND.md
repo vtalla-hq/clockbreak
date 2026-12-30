@@ -11,14 +11,15 @@ repaired.
 `README.md:3`
 
 **2. What did you find?**
-In simulated clock changes on past winters, nothing broke, so no repair could be ranked. November 2026 is still sealed. If you
-have unsealed it since, give that answer here.
-`docs/RESULTS.md:55`
+No sign that forecasts broke. Beyond Ontario's rise, BC's error rose by 0.49 points and Alberta's fell by 0.74. Both sit inside what ten
+ordinary Novembers show. No repair stood out either.
+`docs/RESULTS_2026.md`
 
-**3. Isn't "nothing happened" a failed project?**
-No. I expected damage, built a test that could show it, and it didn't. The likely reason: the model is told the clock hour, and
-people follow the clock. What did cost accuracy was feeding the model outdated clock rules.
-`docs/RESULTS.md:66`
+**3. So is it "nothing happened"?**
+No. It's "too noisy to see anything small". Ordinary Novembers differ from each other by up to about 3 points in BC, so
+a break of half a point would be invisible. The rules and settings were committed before the data was opened, so nobody could pick a
+kinder reading afterwards.
+`docs/decisions/06-judging-november-2026.md`
 
 **4. Could your simulation be too weak to break anything?**
 It could, and I say so. It can't include people changing their habits. I checked one part: in all 15 past years the fitted habits
@@ -48,8 +49,8 @@ Ontario kept changing its clocks. Part of its Northwest stopped, so that zone is
 
 **9. BC's error rose more than Ontario's. Is that proof of a break?**
 Not alone. In November 2025, when nothing unusual happened, the gap for a simple baseline was already 2.09 points with a range above
-zero. I compare 2026 with ten or more ordinary Novembers.
-`docs/RESULTS.md:23`, `src/adapt/jump.py:66`
+zero. I compare 2026 with ten ordinary Novembers, and BC came 4th of 11.
+`docs/RESULTS.md`, `src/adapt/real_change.py`
 
 **10. How do you get the ranges?**
 I resample whole weeks of days, not single hours, because hours next to each other aren't independent. 28 days is only four
@@ -59,8 +60,8 @@ blocks, so the ranges are rough.
 ## The models
 
 **11. Why these models?**
-Two rules of thumb as the bar, LightGBM as the usual strong choice for tables, a small Transformer, and Chronos, which was
-trained by someone else. If all of them behave the same way, the result isn't about one design.
+Two rules of thumb as the bar, LightGBM as the usual strong choice for tables, a small Transformer, a temporal CNN, and Chronos,
+which was trained by someone else. If all of them behave the same way, the result isn't about one design.
 `src/baselines/gbm.py:28`, `src/baselines/pretrained.py:23`
 
 **12. Could Chronos have seen your test data in training?**
@@ -82,7 +83,8 @@ run differs from an unbroken one, and a test compares the two. The file is swapp
 
 **15. Which repairs did you compare?**
 Retraining, giving recent days more weight, tuning only the last layer, and shifting the clock input by an hour. Each got 3, 7, 14 or 28
-days of new data. The gain the same repair makes in a normal winter is subtracted.
+days of new data. In 2026 a repair counts only if it gained more than in all ten ordinary
+winters.
 `src/adapt/repair.py:25`, `src/adapt/repair.py:80`
 
 **16. How does the drift alarm work, and does it?**
@@ -98,8 +100,9 @@ breaks the rule. Commit times come from my own computer, so real proof needs the
 `api/record.py:123`, `api/README.md:37`
 
 **18. Did you tune on the test data?**
-Settings were picked on January to October 2026, and scores for those months are marked as flattering. November 2026 can't be loaded
-without a switch that only I turn.
+Settings were picked on January to October 2026, and scores for those months are marked as flattering. November 2026 couldn't be
+loaded without `--unseal`, and that was used once, after the rules, settings and code were committed and reviewed. One overlap is left: the
+28 days before the change are part of those months, so 2026's rise may look slightly too big.
 `src/clockbreak/evaluate.py:31`, `src/clockbreak/data.py:40`
 
 **19. What breaks first under load?**
