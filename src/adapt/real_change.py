@@ -225,9 +225,10 @@ def judge(scored: dict, repairs: pd.DataFrame) -> tuple[list[str], dict]:
         "ranges": {r: [rounded(v) for v in ranges[r]] for r in CHANGED},
         "verdicts": verdicts,
         "models": [
-            {"model": w[0], "inputs": w[1], **{r: [rounded(v) for v in each[w][YEAR].loc[r]] for r in regions}}
+            {"model": w[0], "inputs": title(w)[1], **{r: [rounded(v) for v in each[w][YEAR].loc[r]] for r in regions}}
             for w in order
         ],
+        "tried": {"cells": len(tried), "helped": int(tried["helped"].sum())},  # LightGBM's sun runs count here only
         "repairs": [
             {"model": c.model, "region": c.region, "method": c.method, "days": int(c.days), "helped": bool(c.helped),
              **{k: rounded(getattr(c, k)) for k in ("gain", *(("lo", "hi") if c.method == "shift_clock"

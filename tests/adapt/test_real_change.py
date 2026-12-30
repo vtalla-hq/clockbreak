@@ -85,6 +85,8 @@ def test_the_report_averages_three_models_and_ranks_the_worst_first(monkeypatch)
     g = pd.DataFrame(rows, columns=["year", "region", "method", "days", "gain", "lo", "hi"])
     sections, page = judge(scored, against_past(g).assign(model="lightgbm", feature_set="clock"))
     text = "\n".join(sections)
+    counted = [r for r in page["repairs"] if r["region"] != "ON_EX_NW" and r["method"] != "shift_clock"]
+    assert page["tried"] == {"cells": len(counted), "helped": 2}
     assert page["rises"][-1] == {"year": 2026, "BC": 4, "AB": 1, "ON_EX_NW": 1, "beyond": {"BC": 3, "AB": 0}}
     assert page["verdicts"]["BC"].startswith("worse") and page["verdicts"]["AB"].startswith("within")
     assert "| BC | +3.00 | [+3.00, +3.00] | -1.00 to +2.00 | 1 of 4 | worse" in text

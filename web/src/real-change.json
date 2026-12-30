@@ -128,7 +128,7 @@
  "models": [
   {
    "model": "same-hour-yesterday",
-   "inputs": "clock",
+   "inputs": "past demand only",
    "BC": [
     3.86,
     4.896
@@ -144,7 +144,7 @@
   },
   {
    "model": "same-hour-last-week",
-   "inputs": "clock",
+   "inputs": "past demand only",
    "BC": [
     3.851,
     5.544
@@ -176,7 +176,7 @@
   },
   {
    "model": "lightgbm",
-   "inputs": "clock_sun",
+   "inputs": "clock + sun + UTC",
    "BC": [
     2.652,
     3.655
@@ -208,7 +208,7 @@
   },
   {
    "model": "transformer",
-   "inputs": "clock_sun",
+   "inputs": "clock + sun + UTC",
    "BC": [
     2.72,
     3.514
@@ -240,7 +240,7 @@
   },
   {
    "model": "scratch-net",
-   "inputs": "clock_sun",
+   "inputs": "clock + sun + UTC",
    "BC": [
     2.626,
     3.653
@@ -272,7 +272,7 @@
   },
   {
    "model": "chronos-3-mini",
-   "inputs": "clock_sun",
+   "inputs": "clock + sun + UTC",
    "BC": [
     3.059,
     4.707
@@ -288,7 +288,7 @@
   },
   {
    "model": "chronos-3-mini-history-only",
-   "inputs": "clock",
+   "inputs": "past demand only",
    "BC": [
     2.988,
     4.65
@@ -303,6 +303,10 @@
    ]
   }
  ],
+ "tried": {
+  "cells": 56,
+  "helped": 4
+ },
  "repairs": [
   {
    "model": "lightgbm",

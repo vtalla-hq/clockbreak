@@ -142,14 +142,14 @@ test("numbers on the page match real-change.json", async ({ page }) => {
 
   // Models table (clock + sun details).
   const clockTable = page.getByRole("region", { name: "Average error before and after, clock-hour inputs" });
-  for (const m of realChange.models.filter((x) => x.inputs === "clock")) {
+  for (const m of realChange.models.filter((x) => x.inputs !== "clock + sun + UTC")) {
     await expect(clockTable).toContainText(`${m.BC[0]!.toFixed(2)} → ${m.BC[1]!.toFixed(2)}`);
     await expect(clockTable).toContainText(`${m.AB[0]!.toFixed(2)} → ${m.AB[1]!.toFixed(2)}`);
     await expect(clockTable).toContainText(`${m.ON_EX_NW[0]!.toFixed(2)} → ${m.ON_EX_NW[1]!.toFixed(2)}`);
   }
   await page.getByText("Models with sun and UTC inputs").click();
   const sunTable = page.getByRole("region", { name: "Average error before and after, clock, sun and UTC inputs" });
-  for (const m of realChange.models.filter((x) => x.inputs === "clock_sun")) {
+  for (const m of realChange.models.filter((x) => x.inputs === "clock + sun + UTC")) {
     await expect(sunTable).toContainText(`${m.BC[0]!.toFixed(2)} → ${m.BC[1]!.toFixed(2)}`);
   }
 

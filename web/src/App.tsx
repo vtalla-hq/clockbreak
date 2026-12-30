@@ -4,7 +4,7 @@ import { HourPanels, RepairsChart, RisesChart, signed } from "./charts";
 import realChange from "./real-change.json";
 
 const MODEL_NAMES: Record<string, string> = {
-  "same-hour-yesterday": "Same hour yesterday",
+  "same-hour-yesterday": "Same hour, latest published day",
   "same-hour-last-week": "Same hour last week",
   lightgbm: "LightGBM",
   transformer: "Transformer (small, trained here)",
@@ -63,8 +63,8 @@ const BC_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.BC));
 const AB_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.AB));
 const AB_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.AB));
 
-const CLOCK_MODELS = realChange.models.filter((m) => m.inputs === "clock");
-const SUN_MODELS = realChange.models.filter((m) => m.inputs === "clock_sun");
+const CLOCK_MODELS = realChange.models.filter((m) => m.inputs !== "clock + sun + UTC");
+const SUN_MODELS = realChange.models.filter((m) => m.inputs === "clock + sun + UTC");
 
 export function App() {
   const forecast = useApi<Forecast>("/api/forecast/latest");
@@ -88,14 +88,14 @@ export function App() {
           </span>
           <span className="masthead-note">November 2026 power demand forecasts</span>
         </div>
-        <h1>Forecast error in BC and Alberta stayed within ten ordinary Novembers, and no repair stood out.</h1>
+        <h1>BC and Alberta stopped changing their clocks. Forecasts of their electricity demand didn't get clearly worse.</h1>
         <p className="lead">
-          On 1 November 2026, BC and Alberta kept their clocks still while Ontario moved back an hour; averaged across
-          three trained models, tomorrow's forecast error beyond Ontario shifted{" "}
-          <strong>{signed(RISE_2026.beyond.BC)} points</strong> in BC (ordinary years {signed(BC_ORD_MIN)} to{" "}
-          {signed(BC_ORD_MAX)}) and <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)} to{" "}
-          {signed(AB_ORD_MAX)}). That does not mean nothing broke: ordinary Novembers swing widely enough to hide small
-          damage.
+          On 1 November 2026 Ontario set its clocks back an hour, and BC and Alberta didn't. Models that forecast
+          tomorrow's demand had learned from years when all three did. Compared with Ontario, their average error moved
+          by <strong>{signed(RISE_2026.beyond.BC)} percentage points</strong> in BC (ordinary years {signed(BC_ORD_MIN)}{" "}
+          to {signed(BC_ORD_MAX)}) and by <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)}{" "}
+          to {signed(AB_ORD_MAX)}). Small damage could still be hidden: ordinary Novembers differ that much. No repair
+          stood out either.
         </p>
       </header>
 
@@ -112,8 +112,9 @@ export function App() {
         <section className="band" aria-labelledby="sec-repairs">
           <h2 id="sec-repairs">Did any repair help?</h2>
           <p className="section-intro">
-            A 2026 dot has to sit to the right of its ordinary-winter bar to count; 4 of 56 checks in BC and Alberta did
-            (that 56 also includes LightGBM with sun inputs, not drawn here), and chance alone gives about 5.
+            A repair updates a model with a few days of data from after the change. A 2026 dot has to sit to the right of its ordinary-winter bar to count; {realChange.tried.helped} of{" "}
+            {realChange.tried.cells} checks in BC and Alberta did (that count includes LightGBM with sun inputs, not drawn here),
+            and chance alone gives about {Math.round(realChange.tried.cells / realChange.rises.length)}.
           </p>
           <RepairsChart repairs={realChange.repairs} />
         </section>
@@ -134,8 +135,8 @@ export function App() {
         <section className="band" aria-labelledby="sec-check">
           <h2 id="sec-check">How to check it</h2>
           <p>
-            The scoring rules and decision thresholds were committed before November 2026 demand was opened, and every
-            number above was recalculated independently from the staged dataset. Code, decision notes and reproduction
+            The scoring rules and decision thresholds were committed before November 2026 demand was opened, and a second
+            agent recalculated the results with its own code. Code, decision notes and reproduction
             commands are in the repository on{" "}
             <a href="https://github.com/vtalla-hq/clockbreak">GitHub (vtalla-hq/clockbreak)</a>.
           </p>
