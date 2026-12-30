@@ -12,14 +12,14 @@ from fastapi.testclient import TestClient
 
 from .app import create_app
 
-PATHS = ["/api/forecast/latest", "/api/scores", "/api/comparisons"]
+PATHS = ["/api/forecast/latest", "/api/scores"]
 
 
 def save(record: Path, out: Path) -> None:
     client = TestClient(create_app(record))
     answers = {path: client.get(path).raise_for_status() for path in PATHS}
     labels = {answers[PATHS[0]].json()["data_label"]}
-    labels |= {row["data_label"] for row in answers["/api/scores"].json()["days"] + answers["/api/comparisons"].json()}
+    labels |= {row["data_label"] for row in answers["/api/scores"].json()["days"]}
     if labels != {"synthetic"}:
         raise SystemExit(f"refusing to save {sorted(labels)} data; only synthetic records can be saved")
     for path, answer in answers.items():

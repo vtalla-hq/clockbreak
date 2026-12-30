@@ -23,7 +23,6 @@ def test_only_synthetic_records_are_saved(tmp_path, monkeypatch, label):
     bodies = {
         "/api/forecast/latest": {"data_label": "synthetic"},
         "/api/scores": {"days": [{"data_label": label}]},
-        "/api/comparisons": [{"data_label": "synthetic"}],
     }
     client = type("Client", (), {"get": lambda self, path: FakeAnswer(bodies[path])})
     monkeypatch.setattr(snapshot, "create_app", lambda record: None)
@@ -35,3 +34,4 @@ def test_only_synthetic_records_are_saved(tmp_path, monkeypatch, label):
     else:
         snapshot.save(tmp_path, tmp_path / "out")
         assert json.loads((tmp_path / "out/api/scores").read_text()) == bodies["/api/scores"]
+        assert not (tmp_path / "out/api/comparisons").exists()
