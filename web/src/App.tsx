@@ -172,7 +172,7 @@ export function App() {
                 {realChange.tried.helped} / {realChange.tried.cells}
               </p>
               <p className="kpi-sub">
-                Retrain, reweight, last-layer tune &amp; clock shift across 3, 7, 14 and 28 days
+                Retrain, reweight and last-layer tune across 3, 7, 14 and 28 days (clock shift judged by 95% range)
               </p>
             </div>
           </div>

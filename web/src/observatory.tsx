@@ -330,7 +330,7 @@ const ENGINEERING_SPECS: { title: string; metric: string; detail: string }[] = [
     title: "PyTorch temporal CNN",
     metric: "135,617 weights / bit-exact resume",
     detail:
-      "Eight dilated causal convolutions (1 to 128 h gaps, 511 h span over 336 h history) with atomic per-epoch checkpointing of weights, Adam state and seed verified across restarts.",
+      "Eight dilated causal convolutions (1 to 128 h gaps, 511 h span over 336 h history) with atomic per-epoch checkpointing of weights, Adam state and epoch plus deterministic per-epoch RNG verified on CPU restarts.",
   },
   {
     title: "Zero-future-leakage gate",
