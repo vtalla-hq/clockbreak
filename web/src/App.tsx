@@ -1,16 +1,35 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { type Comparison, type Forecast, get, REGIONS, type Scores } from "./api";
-import { BeforeAfter, HourPanels } from "./charts";
+import { type Forecast, get, REGIONS, type Scores } from "./api";
+import { HourPanels, RepairsChart, RisesChart, signed } from "./charts";
+import realChange from "./real-change.json";
 
 const MODEL_NAMES: Record<string, string> = {
+  "same-hour-yesterday": "Same hour yesterday",
+  "same-hour-last-week": "Same hour last week",
+  lightgbm: "LightGBM",
+  transformer: "Transformer (small, trained here)",
+  "scratch-net": "PyTorch network (temporal CNN)",
+  "chronos-3-mini": "Chronos 3 Mini (pretrained)",
+  "chronos-3-mini-history-only": "Chronos 3 Mini (past demand)",
+};
+
+const DEMO_MODEL_NAMES: Record<string, string> = {
   "same-hour-last-week": "same hour last week (simple baseline)",
   "same-hour-yesterday": "same hour, latest published day (simple baseline)",
 };
-// Hosted without the service: the answers are files saved once, so nothing on the page is today's.
+
+// Hosted without the service: the demo answers are files saved once, so nothing in that section is today's.
 const SAVED = import.meta.env.MODE === "demo";
 const modelName = (name: string) => MODEL_NAMES[name] ?? name;
+const demoModelName = (name: string) => DEMO_MODEL_NAMES[name] ?? modelName(name);
 const day = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-CA", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
@@ -37,102 +56,172 @@ function Show<T>({ value, empty, children }: { value: Loaded<T>; empty: ReactNod
   return value.data === null ? <p className="empty">{empty}</p> : <>{children(value.data)}</>;
 }
 
+const ORDINARY = realChange.rises.filter((r) => r.year < 2026);
+const RISE_2026 = realChange.rises.find((r) => r.year === 2026)!;
+const BC_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.BC));
+const BC_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.BC));
+const AB_ORD_MIN = Math.min(...ORDINARY.map((r) => r.beyond.AB));
+const AB_ORD_MAX = Math.max(...ORDINARY.map((r) => r.beyond.AB));
+
+const CLOCK_MODELS = realChange.models.filter((m) => m.inputs === "clock");
+const SUN_MODELS = realChange.models.filter((m) => m.inputs === "clock_sun");
+
 export function App() {
   const forecast = useApi<Forecast>("/api/forecast/latest");
   const scores = useApi<Scores>("/api/scores");
-  const comparisons = useApi<Comparison[]>("/api/comparisons");
 
   const labels = [
     forecast.state === "ready" && forecast.data?.data_label,
     ...(scores.state === "ready" ? (scores.data?.days ?? []).map((d) => d.data_label) : []),
-    ...(comparisons.state === "ready" ? (comparisons.data ?? []).map((c) => c.data_label) : []),
   ];
+  const isSynthetic = labels.includes("synthetic");
 
   return (
     <>
-      {labels.includes("synthetic") && (
-        <aside className="banner" aria-label="Demo notice">
-          <strong>Demo with invented data.</strong> The demand {SAVED ? "in the charts" : "here"} is synthetic and the
-          publishing times are simulated. It says nothing about the real provinces.
-          {SAVED && " This is a saved copy, not a live forecast."}
-        </aside>
-      )}
-      <header>
-        <h1>ClockBreak</h1>
-        <p>
-          BC and Alberta stopped changing their clocks in November 2026. Ontario didn't. Do forecasts of power demand
-          get worse where the clock rule changed?
+      <a className="skip" href="#main">
+        Skip to main content
+      </a>
+      <header className="site-header">
+        <div className="masthead">
+          <span className="brand" translate="no">
+            ClockBreak
+          </span>
+          <span className="masthead-note">November 2026 power demand forecasts</span>
+        </div>
+        <h1>Forecast error in BC and Alberta stayed within ten ordinary Novembers, and no repair stood out.</h1>
+        <p className="lead">
+          On 1 November 2026, BC and Alberta kept their clocks still while Ontario moved back an hour; averaged across
+          three trained models, tomorrow's forecast error beyond Ontario shifted{" "}
+          <strong>{signed(RISE_2026.beyond.BC)} points</strong> in BC (ordinary years {signed(BC_ORD_MIN)} to{" "}
+          {signed(BC_ORD_MAX)}) and <strong>{signed(RISE_2026.beyond.AB)}</strong> in Alberta ({signed(AB_ORD_MIN)} to{" "}
+          {signed(AB_ORD_MAX)}). That does not mean nothing broke: ordinary Novembers swing widely enough to hide small
+          damage.
         </p>
       </header>
-      <main>
-        {SAVED && <Measured />}
-        <ForecastSection value={forecast} />
-        <MissSection value={scores} />
-        <CompareSection value={comparisons} />
+
+      <main id="main">
+        <section className="band band-main" aria-labelledby="sec-rises">
+          <h2 id="sec-rises">November 2026 against ten ordinary Novembers</h2>
+          <p className="section-intro">
+            Rise in average error (MAPE, points) from the 28 days before 1 November to the 28 days after, averaged over
+            LightGBM, the small Transformer and the PyTorch network using clock-hour inputs.
+          </p>
+          <RisesChart rises={realChange.rises} ranges={realChange.ranges} />
+        </section>
+
+        <section className="band" aria-labelledby="sec-repairs">
+          <h2 id="sec-repairs">Did any repair help?</h2>
+          <p className="section-intro">
+            A 2026 dot has to sit to the right of its ordinary-winter bar to count; 4 of 56 checks in BC and Alberta did
+            (that 56 also includes LightGBM with sun inputs, not drawn here), and chance alone gives about 5.
+          </p>
+          <RepairsChart repairs={realChange.repairs} />
+        </section>
+
+        <section className="band" aria-labelledby="sec-models">
+          <h2 id="sec-models">Every model before and after, 2026</h2>
+          <p className="section-intro">
+            Average error (MAPE, %) in the 28 days before and after 1 November 2026 using clock-hour inputs (or past
+            demand for simple baselines). Lower is better.
+          </p>
+          <ModelsTable rows={CLOCK_MODELS} label="Average error before and after, clock-hour inputs" />
+          <details className="sun-details">
+            <summary>Models with sun and UTC inputs</summary>
+            <ModelsTable rows={SUN_MODELS} label="Average error before and after, clock, sun and UTC inputs" />
+          </details>
+        </section>
+
+        <section className="band" aria-labelledby="sec-check">
+          <h2 id="sec-check">How to check it</h2>
+          <p>
+            The scoring rules and decision thresholds were committed before November 2026 demand was opened, and every
+            number above was recalculated independently from the staged dataset. Code, decision notes and reproduction
+            commands are in the repository on{" "}
+            <a href="https://github.com/vtalla-hq/clockbreak">GitHub (vtalla-hq/clockbreak)</a>.
+          </p>
+        </section>
+
+        <section className="band demo-section" aria-labelledby="sec-demo">
+          <h2 id="sec-demo">How a daily forecast page would look</h2>
+          <p className="section-intro">
+            No live forecasts have been published. The charts below show the daily forecast and miss layout built for a
+            live feed.
+          </p>
+          {isSynthetic && (
+            <aside className="banner" aria-label="Demo notice">
+              <strong>Demo with invented data.</strong> The demand {SAVED ? "in these charts" : "in this section"} is
+              synthetic and the publishing times are simulated. It says nothing about the real provinces.
+              {SAVED && " This is a saved copy, not a live forecast."}
+            </aside>
+          )}
+          <ForecastSection value={forecast} />
+          <MissSection value={scores} />
+        </section>
       </main>
+
       <footer>
         <p>
-          Not for real grid operations. Ontario leaves out its Northwest zone. Demand from BC Hydro, AESO and IESO.
+          Not for real grid operations. Ontario leaves out its Northwest zone. Error averages worked out from BC Hydro,
+          AESO and IESO data. Made mostly by Claude Code agents, directed by the owner.
         </p>
       </footer>
     </>
   );
 }
 
-// From docs/RESULTS.md, clock-hour models.
-const NOV_2025 = [
-  ["Same hour last week", "4.62", "1.97", "4.80"],
-  ["Chronos (pretrained)", "4.09", "1.35", "4.16"],
-  ["LightGBM", "3.44", "1.16", "3.58"],
-  ["Transformer (small, trained here)", "3.36", "1.19", "3.20"],
-];
+type ModelRow = (typeof realChange.models)[number];
 
-function Measured() {
+function ModelsTable({ rows, label }: { rows: ModelRow[]; label: string }) {
+  const pair = (values: number[]) => `${values[0]!.toFixed(2)} → ${values[1]!.toFixed(2)}`;
   return (
-    <section aria-labelledby="measured">
-      <h2 id="measured">Measured on real data so far</h2>
-      <p>
-        Average error (MAPE) in November 2025, an ordinary year when every region changed its clocks. Lower is better.
-        The real November 2026 data hasn't been analysed yet, so the question above has no answer.
-      </p>
-      <div className="scroll" tabIndex={0} role="region" aria-label="Average error in November 2025">
-        <table>
-          <thead>
-            <tr>
-              {["Model", ...REGIONS.map((r) => r.name)].map((h) => <th scope="col" key={h}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {NOV_2025.map(([name, ...errors]) => (
-              <tr key={name}>
-                <th scope="row">{name}</th>
-                {errors.map((e, i) => <td key={i}>{e}%</td>)}
-              </tr>
+    <div className="scroll" tabIndex={0} role="region" aria-label={label}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            {REGIONS.map((r) => (
+              <th scope="col" className="num" key={r.id}>
+                {r.name}
+              </th>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <p>Everything below shows how the page works, using invented data.</p>
-    </section>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => (
+            <tr key={`${m.model}-${m.inputs}`}>
+              <th scope="row">{modelName(m.model)}</th>
+              <td className="num">{pair(m.BC)}</td>
+              <td className="num">{pair(m.AB)}</td>
+              <td className="num">{pair(m.ON_EX_NW)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function ForecastSection({ value }: { value: Loaded<Forecast> }) {
   const date = value.state === "ready" ? value.data?.window_date : undefined;
   const now = today();
-  const title = SAVED ? "A day's forecast" : !date || date === now ? "Today's forecast" : date > now ? "Tomorrow's forecast" : "Latest forecast";
+  const title = SAVED
+    ? "A day's forecast"
+    : !date || date === now
+      ? "Today's forecast"
+      : date > now
+        ? "Tomorrow's forecast"
+        : "Latest forecast";
   return (
-    <section aria-labelledby="forecast">
-      <h2 id="forecast">{title}</h2>
-      <Show
-        value={value}
-        empty="No forecast yet. Live forecasts start after the main analysis is finished, so its November data stays unseen until then."
-      >
+    <div className="demo-sub">
+      <h3 id="forecast">{title}</h3>
+      <Show value={value} empty="No forecast yet. No live forecasts have been published.">
         {(f) => (
           <>
             <p>
-              {day(f.window_date)}. Model: {modelName(f.model)}.
-              {!SAVED && f.window_date < now && <strong> This is not today's: the daily job hasn't published one.</strong>}
+              {day(f.window_date)}. Model: {demoModelName(f.model)}.
+              {!SAVED && f.window_date < now && (
+                <strong> This is not today's: the daily job hasn't published one.</strong>
+              )}
             </p>
             <HourPanels
               label="Forecast demand by hour"
@@ -141,7 +230,11 @@ function ForecastSection({ value }: { value: Loaded<Forecast> }) {
               panels={f.regions.map((r) => ({
                 region: r.region,
                 lines: [
-                  { name: "Forecast", tone: "main", points: r.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })) },
+                  {
+                    name: "Forecast",
+                    tone: "main",
+                    points: r.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })),
+                  },
                 ],
               }))}
             />
@@ -153,7 +246,7 @@ function ForecastSection({ value }: { value: Loaded<Forecast> }) {
           </>
         )}
       </Show>
-    </section>
+    </div>
   );
 }
 
@@ -162,12 +255,12 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
   // Nothing may be out for yesterday yet, and then the heading mustn't claim it is.
   const none = value.state === "ready" && !value.data?.latest.some((m) => m.window_date === yesterday);
   return (
-    <section aria-labelledby="miss">
-      <h2 id="miss">{none || SAVED ? "Latest miss" : "Yesterday's miss"}</h2>
+    <div className="demo-sub">
+      <h3 id="miss">{none || SAVED ? "Latest miss" : "Yesterday's miss"}</h3>
       <Show value={value} empty="No scores yet.">
         {(s) =>
           s.latest.length === 0 ? (
-            <p className="empty">No scores yet. A day is scored once its real demand has been published.</p>
+            <p className="empty">No scores yet. A day is scored once its demand has been published.</p>
           ) : (
             <>
               <p>
@@ -182,20 +275,28 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
                   region: m.region,
                   note: `${!SAVED && m.window_date === yesterday ? "Yesterday" : day(m.window_date)}: off by ${m.models[m.headline_model]!.mape.toFixed(2)}% on average`,
                   lines: [
-                    { name: "Forecast", tone: "main", points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })) },
-                    { name: "Actual demand", tone: "other", points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_mw })) },
+                    {
+                      name: "Forecast",
+                      tone: "main",
+                      points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_pred_mw })),
+                    },
+                    {
+                      name: "Actual demand",
+                      tone: "other",
+                      points: m.by_hour.map((h) => ({ hour: h.local_hour, value: h.y_mw })),
+                    },
                   ],
                 }))}
               />
-              <h3>Average so far</h3>
+              <h4>Average so far</h4>
               <div className="scroll" tabIndex={0} role="region" aria-label="Average error by model">
                 <table>
                   <thead>
                     <tr>
                       <th scope="col">Region</th>
                       <th scope="col">Model</th>
-                      <th scope="col">Error (MAPE)</th>
-                      <th scope="col">Days</th>
+                      <th scope="col" className="num">Error (MAPE)</th>
+                      <th scope="col" className="num">Days</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -205,9 +306,9 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
                         .map((row) => (
                           <tr key={r.id + row.model}>
                             <th scope="row">{r.name}</th>
-                            <td>{modelName(row.model)}</td>
-                            <td>{row.mape.toFixed(2)}%</td>
-                            <td>{row.days}</td>
+                            <td>{demoModelName(row.model)}</td>
+                            <td className="num">{row.mape.toFixed(2)}%</td>
+                            <td className="num">{row.days}</td>
                           </tr>
                         )),
                     )}
@@ -223,63 +324,6 @@ function MissSection({ value }: { value: Loaded<Scores> }) {
           )
         }
       </Show>
-    </section>
-  );
-}
-
-function CompareSection({ value }: { value: Loaded<Comparison[]> }) {
-  const [chosen, setChosen] = useState(0);
-  return (
-    <section aria-labelledby="compare">
-      <h2 id="compare">Before and after the clock change</h2>
-      <Show value={value} empty="No comparison yet.">
-        {(all) => {
-          const c = all[chosen];
-          if (!c) return <p className="empty">No comparison yet.</p>;
-          const year = c.change.slice(0, 4);
-          return (
-            <>
-              {all.length > 1 && (
-                <label className="pick">
-                  Year{" "}
-                  <select value={chosen} onChange={(e) => setChosen(Number(e.target.value))}>
-                    {all.map((x, i) => (
-                      <option value={i} key={x.period}>
-                        {x.change.slice(0, 4)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <p>
-                {year < "2026"
-                  ? `In ${year} every region changed its clocks. This is a normal year, for comparison.`
-                  : "In 2026 only Ontario changed its clocks."}{" "}
-                Average forecast error in the four weeks each side of {day(c.change)}. Model: {modelName(c.model)}.
-              </p>
-              <BeforeAfter data={c} />
-              <p className="note">
-                Brackets are 95% block-bootstrap ranges from four one-week blocks a side, so treat them as rough. MLflow
-                run <code>{c.run_id.slice(0, 10)}</code>.
-              </p>
-              <h3>By hour of the day</h3>
-              <HourPanels
-                label="Forecast error by hour, before and after"
-                unit="%"
-                digits={2}
-                sharedScale
-                panels={c.regions.map((r) => ({
-                  region: r.region,
-                  lines: [
-                    { name: "After", tone: "main", points: r.by_hour.map((h) => ({ hour: h.local_hour, value: h.after })) },
-                    { name: "Before", tone: "other", points: r.by_hour.map((h) => ({ hour: h.local_hour, value: h.before })) },
-                  ],
-                }))}
-              />
-            </>
-          );
-        }}
-      </Show>
-    </section>
+    </div>
   );
 }

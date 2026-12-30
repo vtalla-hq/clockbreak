@@ -42,29 +42,6 @@ export interface Scores {
   rejected: { file: string; problem: string }[];
 }
 
-export interface Comparison {
-  period: string;
-  change: string;
-  first_day: string;
-  last_day: string;
-  model: string;
-  feature_set: string;
-  run_id: string;
-  data_label: string;
-  regions: {
-    region: RegionId;
-    mape_before: number;
-    mape_after: number;
-    jump: number;
-    jump_lo: number;
-    jump_hi: number;
-    jump_minus_ontario?: number;
-    jump_minus_ontario_lo?: number;
-    jump_minus_ontario_hi?: number;
-    by_hour: { local_hour: number; before: number; after: number }[];
-  }[];
-}
-
 /** null means the service answered that there is nothing yet. */
 export async function get<T>(path: string): Promise<T | null> {
   const response = await fetch(path);
